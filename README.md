@@ -100,17 +100,16 @@ Explore the latest developments in OrcaSlicer with our nightly builds. Feedback 
 
 Download the **Windows Installer exe** for your preferred version from the [releases page](https://github.com/OrcaSlicer/OrcaSlicer/releases). Both `x64` and `arm64` installers are published — pick the one matching your CPU.
 
-- *For convenience there is also a portable build available.*
+- _For convenience there is also a portable build available._
     <details>
     <summary>Troubleshooting</summary>
-
-  - *If you have troubles to run the build, you might need to install following runtimes:*
+  - _If you have troubles to run the build, you might need to install following runtimes:_
   - [MicrosoftEdgeWebView2RuntimeInstallerX64](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v1.0.10-sf2/MicrosoftEdgeWebView2RuntimeInstallerX64.exe)
     - [Details of this runtime](https://aka.ms/webview2)
     - [Alternative Download Link Hosted by Microsoft](https://go.microsoft.com/fwlink/p/?LinkId=2124703)
   - [vcredist2019_x64](https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v1.0.10-sf2/vcredist2019_x64.exe)
     - [Alternative Download Link Hosted by Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-    - This file may already be available on your computer if you've installed visual studio.  Check the following location: `%VCINSTALLDIR%Redist\MSVC\v142`
+    - This file may already be available on your computer if you've installed visual studio. Check the following location: `%VCINSTALLDIR%Redist\MSVC\v142`
     </details>
 
 ### Microsoft Store
@@ -127,28 +126,25 @@ winget install --id=SoftFever.OrcaSlicer -e
 
 1. Download the universal DMG, which runs on both Apple Silicon and Intel Macs.
 2. Drag OrcaSlicer.app to Application folder.
-3. *If you want to run a build from a PR, you also need to follow the instructions below:*
+3. _If you want to run a build from a PR, you also need to follow the instructions below:_
 
-    <details>
-    <summary>Quarantine</summary>
+   <details>
+   <summary>Quarantine</summary>
+   - Option 1 (You only need to do this once. After that the app can be opened normally.):
+     - Step 1: Hold _cmd_ and right click the app, from the context menu choose **Open**.
+     - Step 2: A warning window will pop up, click _Open_
 
-    - Option 1 (You only need to do this once. After that the app can be opened normally.):
-      - Step 1: Hold _cmd_ and right click the app, from the context menu choose **Open**.
-      - Step 2: A warning window will pop up, click _Open_
+   - Option 2:
+     Execute this command in terminal:
 
-    - Option 2:
-      Execute this command in terminal:
+     ```shell
+     xattr -dr com.apple.quarantine /Applications/OrcaSlicer.app
+     ```
 
-      ```shell
-      xattr -dr com.apple.quarantine /Applications/OrcaSlicer.app
-      ```
-
-    - Option 3:
-        - Step 1: open the app, a warning window will pop up  
-            ![mac_cant_open](./SoftFever_doc/mac_cant_open.png)
-        - Step 2: in `System Settings` -> `Privacy & Security`, click `Open Anyway`:  
-            ![mac_security_setting](./SoftFever_doc/mac_security_setting.png)
-    </details>
+   - Option 3: - Step 1: open the app, a warning window will pop up  
+    ![mac_cant_open](./SoftFever_doc/mac_cant_open.png) - Step 2: in `System Settings` -> `Privacy & Security`, click `Open Anyway`:  
+    ![mac_security_setting](./SoftFever_doc/mac_security_setting.png)
+   </details>
 
 ### Homebrew Cask
 
@@ -179,10 +175,10 @@ It can also be installed through graphical software managers (KDE Discover, GNOM
 
 AppImages are published for both **x86_64** and **aarch64** (ARM64). Pick the file matching your CPU — the ARM64 build has `aarch64` in its name (e.g. `OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_*.AppImage`).
 
- 1. Download App image from the [releases page](https://github.com/OrcaSlicer/OrcaSlicer/releases).
- 2. Double click the downloaded file to run it.
+1.  Download App image from the [releases page](https://github.com/OrcaSlicer/OrcaSlicer/releases).
+2.  Double click the downloaded file to run it.
 
- 3. If you run into trouble executing it, try this command in the terminal:
+3.  If you run into trouble executing it, try this command in the terminal:
     `chmod +x /path_to_appimage/OrcaSlicer_Linux.AppImage`
 
 # How to Compile
@@ -195,78 +191,60 @@ Please refer to the wiki to ensure you're following the latest and most accurate
 
 ### Quick Start
 
+#### Build On Windows
+
+##### Windows Build Prerequisites
+
+- **Visual Studio 2022/2026** with "Desktop development with C++" workload
+- **Git** (for version info)
+- **Optional**: ccache (`winget install ccache`)
+
+##### Windows Build Scripts
+
 ```powershell
-# Build everything (clang-cl + Ninja now default)
+# Build everything
 .\build_win.ps1 -Slicer -Tests -InstallSlicer -Arch x64
 
+# Build dependencies only
+.\build_win.ps1 -Deps -Arch x64
+
+# Clean build (removes slicer tree, keeps cached deps)
+.\build_win.ps1 -Slicer -Tests -InstallSlicer -Arch x64 -Clean
+```
+
+```powershell
 # Build and launch after successful build
 .\build_win.ps1 -Slicer -Tests -Launch -Arch x64
 
 # Build, launch, and wait for app to exit
 .\build_win.ps1 -Slicer -Tests -LaunchWait -Arch x64
 
-# Clean build (removes slicer tree, keeps cached deps)
-.\build_win.ps1 -Slicer -Tests -InstallSlicer -Arch x64 -Clean
-
-# Build dependencies only
-.\build_win.ps1 -Deps -Arch x64
 ```
-
-### Presets
 
 ```powershell
-# Recommended: clang-cl + Ninja (fastest)
-.\build_win.ps1 -Preset x64-clang
-
-# With ccache for incremental builds
-.\build_win.ps1 -Preset x64-clang-cache
-```
-
-> **Note**: `-ClangCl` and `-Ninja` are now defaults. The presets still work and are recommended for clarity.
-
-### Performance Tips
-
-1. **Defaults are already fast** — clang-cl + Ninja enabled by default (~30-40% faster than MSVC+MSBuild)
-
-   | Config | Time on GitHub Runner | Relative |
-   |--------|----------------------|----------|
-   | MSVC + MSBuild | ~110 min | 100% |
-   | **clang-cl + Ninja (default)** | **~70 min** | **~65%** |
-   | + ccache (incremental) | **~15 min** | **~15%** |
-
-2. **Enable ccache** (auto if `ccache` in PATH, or `-Cache ccache` / `-Preset x64-clang-cache`) — Speeds up incremental builds
-3. **Use `-Clean` only when needed** — Keeps dependency cache, only removes slicer tree
-
-### CI/CD Integration
-
-```yaml
-- name: Build OrcaSlicer
-  shell: pwsh
-  run: |
-    .\build_win.ps1 -Slicer -Tests -InstallSlicer -Arch x64 -Clean:${{ inputs.clean-build }}
-```
-
-### Full Option Reference
-
-```powershell
+# Full Option Reference
 .\build_win.ps1 -Help
 ```
 
-### Troubleshooting
+##### Windows Build Performance
 
-| Issue | Solution |
-|-------|----------|
-| `clang-cl not found` | Install "C++ Clang tools for Windows" in Visual Studio Installer |
-| `ccache not found` | `winget install ccache` or add to PATH |
-| `CMake 3.21+ required` | Script downloads official CMake if not found |
-| `Strawberry Perl missing` | Script auto-downloads portable Strawberry Perl |
-| `Iconv not found` | Uses deps cache v2 (built-in, no system Iconv needed) |
+clang-cl + Ninja enabled by default because during GitHub windows runner tests November 2026 it showed the best performance.
 
-### Prerequisites
+| Config                         | Time on GitHub Runner | Relative |
+| ------------------------------ | --------------------- | -------- |
+| MSVC + MSBuild                 | ~110 min              | 100%     |
+| **clang-cl + Ninja (default)** | **~70 min**           | **~65%** |
+| + ccache (incremental)         | **~15 min**           | **~15%** |
 
-- **Visual Studio 2022/2026** with "Desktop development with C++" workload
-- **Git** (for version info)
-- **Optional**: ccache (`winget install ccache`)
+##### Windows Build Troubleshooting
+
+| Issue                     | Solution                                                         |
+| ------------------------- | ---------------------------------------------------------------- |
+| `clang-cl not found`      | Install "C++ Clang tools for Windows" in Visual Studio Installer |
+| `ccache not found`        | `winget install ccache` or add to PATH                           |
+| `CMake 3.21+ required`    | Script downloads official CMake if not found                     |
+| `Strawberry Perl missing` | Script auto-downloads portable Strawberry Perl                   |
+| `Iconv not found`         | Uses deps cache v2 (built-in, no system Iconv needed)            |
 
 ## Sponsors
 
