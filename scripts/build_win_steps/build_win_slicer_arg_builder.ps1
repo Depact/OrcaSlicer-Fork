@@ -106,11 +106,11 @@ function Strip-StrawberryIncludeFromIncludeEnv {
 }
 
 function Remove-StrawberryJpegInclude {
-    param([string]$StrawberryHome)
+    param([string]$RunnerTemp)
 
     # Strawberry's c\include has stale jpeglib.h; delete only c\include, keep perl for cmake.exe
-    if ($StrawberryHome) {
-        $strawberryInclude = Join-Path $StrawberryHome 'c\include'
+    if ($RunnerTemp) {
+        $strawberryInclude = Join-Path $RunnerTemp 'Strawberry\c\include'
         if (Test-Path $strawberryInclude -PathType Container) {
             Remove-Item $strawberryInclude -Recurse -Force -ErrorAction SilentlyContinue
         }
@@ -123,14 +123,14 @@ function Apply-JpegPinAndEnv {
         [string] $DepsDir,
         [string] $ccacheExe,
         [string] $IncludeEnv,
-        [string] $StrawberryHome
+        [string] $RunnerTemp
     )
 
     $cmakeArgs = $CmakeArgs
     $cmakeArgs = Pin-JpegToDeps -CmakeArgs $cmakeArgs -DepsDir $DepsDir
     $cmakeArgs = Add-CcacheLaunchers -CmakeArgs $cmakeArgs -ccacheExe $ccacheExe
     Strip-StrawberryIncludeFromIncludeEnv -IncludeEnv $IncludeEnv
-    Remove-StrawberryJpegInclude -StrawberryHome $StrawberryHome
+    Remove-StrawberryJpegInclude -RunnerTemp $RunnerTemp
 
     return $cmakeArgs
 }
@@ -150,9 +150,9 @@ function Get-SlicerConfigureArgs {
         [string] $ccacheExe,
         [string] $DepsCompiler,
         [string] $IncludeEnv,
-        [string] $StrawberryHome
+        [string] $RunnerTemp
     )
 
     $baseArgs = Get-BaseCmakeArgs -NoPch:$NoPch -Tests:$Tests -Msbuild:$Msbuild -Ninja:$Ninja -ClangCl:$ClangCl -Arch $Arch
-    return Apply-JpegPinAndEnv -CmakeArgs $baseArgs -DepsDir $DepsDir -ccacheExe $ccacheExe -IncludeEnv $IncludeEnv -StrawberryHome $StrawberryHome
+    return Apply-JpegPinAndEnv -CmakeArgs $baseArgs -DepsDir $DepsDir -ccacheExe $ccacheExe -IncludeEnv $IncludeEnv -RunnerTemp $RunnerTemp
 }

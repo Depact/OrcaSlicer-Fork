@@ -205,26 +205,14 @@ if ($LaunchWait) { $Launch = $true }
 if ($Launch) { if (-not $InstallSlicer) { Write-Status "auto" "InstallSlicer enabled (required by -Launch/-LaunchWait)"; $InstallSlicer = $true } }
 . (Join-Path $UnitsDir "build_win_launch.ps1")
 
-# Resolve ccache BEFORE stripping Strawberry's c\bin from PATH.
-# Strawberry bundles ccache but its c\bin also shadows CMake, so we strip it.
+# Strip Strawberry Perl's c\bin from PATH: its cmake.exe shadows the real CMake
+# and has a broken FindIconv.cmake. ccache is resolved explicitly BEFORE stripping
+# and passed via CMAKE_C_COMPILER_LAUNCHER (full path), so it doesn't need PATH.
 $ccachePath = $null
 $ccacheCmd = Get-Command ccache -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($ccacheCmd) { $ccachePath = $ccacheCmd.Source }
-else {
-    $strawberryCandidates = @()
-    if ($env:STRAWBERRY_HOME) { $strawberryCandidates += Join-Path $env:STRAWBERRY_HOME 'c\bin\ccache.exe' }
-    $strawberryCandidates += Join-Path $env:LOCALAPPDATA 'Strawberry\c\bin\ccache.exe'
-    $strawberryCandidates += 'C:\Strawberry\c\bin\ccache.exe'
-    foreach ($c in $strawberryCandidates) {
-        if (Test-Path $c) { $ccachePath = $c; break }
-    }
-}
 
-# Strawberry's c\bin shadows CMake (broken FindIconv.cmake) — strip it.
 $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike '*Strawberry\c\bin' }) -join ';'
-
-# Strawberry home: CI sets STRAWBERRY_HOME; locally use RUNNER_TEMP or TEMP.
-$strawberryHome = if ($env:STRAWBERRY_HOME) { $env:STRAWBERRY_HOME } elseif ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'Strawberry' } else { Join-Path $env:TEMP 'Strawberry' }
 
 if (-not $Cache -or $Cache -eq "") {
     if ($ccachePath) {
@@ -273,7 +261,7 @@ try {
     if (-not $Slicer) { Stop-ResourceMonitor; Write-Step "[6/6] Dependencies ready in $DepsDir"; return }
 
     Write-Step "[6/7] Configuring and building..."
-    $cmakeArgs = Get-SlicerConfigureArgs -BuildDir $buildDir -Config $Config -Target $Target -NoPch:$NoPch -Tests:$Tests -Msbuild:$Msbuild -Ninja:$Ninja -ClangCl:$ClangCl -Arch $Arch -DepsDir $DepsDir -ccacheExe $ccacheExe -DepsCompiler $depsCompiler -IncludeEnv $env:INCLUDE -StrawberryHome $strawberryHome
+    $cmakeArgs = Get-SlicerConfigureArgs -BuildDir $buildDir -Config $Config -Target $Target -NoPch:$NoPch -Tests:$Tests -Msbuild:$Msbuild -Ninja:$Ninja -ClangCl:$ClangCl -Arch $Arch -DepsDir $DepsDir -ccacheExe $ccacheExe -DepsCompiler $depsCompiler -IncludeEnv $env:INCLUDE -RunnerTemp $env:RUNNER_TEMP
 
     $generator = if ($Msbuild) { $vsMajor = if ($vsInstall -match '\\(1[6-9]|[2-9][0-9])\\') { $matches[0].Trim('\') } else { "17" }; $vsGenMap = @{ 16 = "Visual Studio 16 2019"; 17 = "Visual Studio 17 2022"; 18 = "Visual Studio 18 2026" }; $vsGenMap[$vsMajor] } else { "Ninja Multi-Config" }
     if (-not $generator) { $generator = "Visual Studio 17 2022" }
@@ -282,11 +270,10 @@ try {
     $configureCompiler = if ($Msbuild) { $null } elseif ($ClangCl) { $clangClExe } else { $clExe }
     # Strip Strawberry one final time: VS env capture may have added it back
     $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike '*Strawberry\c\bin' }) -join ';'
-    $ccacheBefore = Get-CcacheCounters -CcachePath $ccacheExe
     $result = Invoke-ConfigureAndBuild -Cmake $cmake -BuildDir $buildDir -Config $Config -Target $Target -MaxJobs $MaxJobs -Generator $generator -Compiler $configureCompiler -CMakeArgs $cmakeArgs -NoConfigure:$NoConfigure -InstallSlicer:$InstallSlicer
     $timing = $result.Timing; $installTime = $result.InstallTime
 
-    Show-BuildSummary -Timing $timing -InstallTime $installTime -CcachePath $ccacheExe -CcacheBefore $ccacheBefore
+    Show-BuildSummary -Timing $timing -InstallTime $installTime -CcachePath $ccacheExe
     $buildSucceeded = $true
     if ($Launch -and $buildSucceeded) { Launch-Application -BuildDir $buildDir -Config $Config -Wait:$LaunchWait }
 } catch {

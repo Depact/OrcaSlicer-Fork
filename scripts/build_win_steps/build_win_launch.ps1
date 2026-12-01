@@ -1,3 +1,6 @@
+# Unit: Launch application after build
+# Returns $true if launch was attempted (regardless of success), $false if skipped
+
 function Launch-Application {
     param(
         [string] $BuildDir,
@@ -17,16 +20,17 @@ function Launch-Application {
 
     try {
         if ($Wait) {
-            $proc = Start-Process -FilePath $exePath -Wait -PassThru -ErrorAction Stop
-            Write-Host "  [launch]   Exited with code $($proc.ExitCode)"
+            Start-Process -FilePath $exePath -Wait -ErrorAction Stop
+            Write-Status "launch" "Process exited"
         } else {
             Start-Process -FilePath $exePath -ErrorAction Stop
-            Write-Host "  [launch]   Started (background)"
+            Write-Status "launch" "Started (background)"
         }
         return $true
     } catch {
-        # Write-Warning, not Write-Error: caller uses $ErrorActionPreference 'Stop';
-        # Write-Error would turn a failed launch (build succeeded) into BUILD FAILED.
+        # Write-Warning, not Write-Error: the caller runs with $ErrorActionPreference
+        # 'Stop', where Write-Error would turn a failed launch (a build that did
+        # succeed) into a BUILD FAILED abort.
         Write-Warning "Failed to launch orca-slicer.exe: $($_.Exception.Message)"
         return $false
     }

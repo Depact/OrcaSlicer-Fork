@@ -68,54 +68,51 @@ function Show-CcacheStats {
     }
 }
 
-# ccache counts one result lookup per compilation, and local_storage_hit already
-# includes direct_cache_hit (likewise for misses). Summing both families inflates
-# hits once and misses twice, so read a single pair instead.
-function Get-CcacheCounters {
-    param([string]$CcachePath)
-    $counters = @{ Hits = 0; Misses = 0; CacheKiB = 0; MaxKiB = 0 }
-    if (-not $CcachePath -or -not (Test-Path $CcachePath)) { return $counters }
-    try {
-        $raw = @{}
-        foreach ($line in & $CcachePath --print-stats) {
-            if ($line -match '^(\w+)\t(\d+)$') { $raw[$matches[1]] = [int]$matches[2] }
-        }
-        # ccache before 4.4 has no storage counters; fall back to the direct-mode pair.
-        if ($raw.ContainsKey('local_storage_hit')) { $counters.Hits = $raw['local_storage_hit'] } else { $counters.Hits = $raw['direct_cache_hit'] }
-        if ($raw.ContainsKey('local_storage_miss')) { $counters.Misses = $raw['local_storage_miss'] } else { $counters.Misses = $raw['cache_miss'] }
-        $counters.CacheKiB = $raw['cache_size_kibibyte']
-        $counters.MaxKiB   = $raw['max_cache_size_kibibyte']
-    } catch { }
-    return $counters
-}
-
 function Show-BuildSummary {
     param(
         $Timing,
         [TimeSpan]$InstallTime,
-        [string]$CcachePath,
-        $CcacheBefore
+        [string]$CcachePath
     )
     Write-Host ""
     Write-Host ""
     Write-Step "[7/7] Build finished"
 
-    # Report this build's share, not the lifetime counters: those cover every build
-    # since the cache was zeroed, so a cold first build drags the percentage down forever.
+    # Compact ccache status after build (using --print-stats for machine-parsable output)
     if ($CcachePath) {
-        if (-not $CcacheBefore) { $CcacheBefore = @{ Hits = 0; Misses = 0 } }
-        $after = Get-CcacheCounters -CcachePath $CcachePath
-        $cacheGB = "{0:N1}" -f ($after.CacheKiB / 1024 / 1024)
-        $maxGB = "{0:N1}" -f ($after.MaxKiB / 1024 / 1024)
-        $pct = if ($after.MaxKiB -gt 0) { [math]::Round(100 * $after.CacheKiB / $after.MaxKiB, 2) } else { 0 }
-        $hits = $after.Hits - $CcacheBefore.Hits
-        $calls = $hits + ($after.Misses - $CcacheBefore.Misses)
-        if ($calls -gt 0) {
-            $hitRate = [math]::Round(100 * $hits / $calls, 1)
-            Write-Host ("  ccache: {0}% hit rate this build ({1}/{2}), {3} / {4} GB ({5}%)" -f $hitRate, $hits, $calls, $cacheGB, $maxGB, $pct)
-        } else {
-            Write-Host ("  ccache: no compilations this build, cache {0} / {1} GB ({2}%)" -f $cacheGB, $maxGB, $pct)
-        }
+        try {
+            $stats = & $CcachePath --print-stats
+            $calls = 0; $hits = 0; $misses = 0; $cacheKiB = 0; $maxCacheKiB = 0
+            foreach ($line in $stats) {
+                if ($line -match '^(\w+)\t(\d+)$') {
+                    $key = $matches[1]
+                    $val = [int]$matches[2]
+                    switch ($key) {
+                        'called_for_link' { }
+                        'called_for_preprocessing' { }
+                        'cache_miss' { $misses = $val }
+                        'cache_size_kibibyte' { $cacheKiB = $val }
+                        'called_for_link' { }
+                        'cleanup_performed' { }
+                        'compile_failed' { }
+                        'direct_cache_hit' { $hits += $val }
+                        'direct_cache_miss' { $misses += $val }
+                        'cleanup_performed' { }
+                        'local_storage_hit' { $hits += $val }
+                        'local_storage_miss' { $misses += $val }
+                        'max_cache_size_kibibyte' { $maxCacheKiB = $val }
+                    }
+                }
+            }
+            $calls = $hits + $misses
+            if ($calls -gt 0) {
+                $hitRate = [math]::Round(100 * $hits / $calls, 1)
+                $cacheGB = "{0:N1}" -f ($cacheKiB / 1024 / 1024)
+                $maxGB = "{0:N1}" -f ($maxCacheKiB / 1024 / 1024)
+                $pct = if ($maxCacheKiB -gt 0) { [math]::Round(100 * $cacheKiB / $maxCacheKiB, 2) } else { 0 }
+                Write-Host ("  ccache: {0}% hit rate ({1}/{2}), {3} / {4} ({5}%)" -f $hitRate, $hits, $calls, $cacheGB, $maxGB, $pct)
+            }
+        } catch { }
     }
 
     # Resource summary
