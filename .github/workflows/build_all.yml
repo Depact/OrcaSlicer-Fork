@@ -173,8 +173,8 @@ jobs:
         include: ${{ fromJSON(vars.SELF_HOSTED
           && '[{"arch":"x64","os":"orca-win-server","compiler":"clang"}]'
           || (github.event_name == 'pull_request'
-            && '[{"arch":"x64","os":"windows-latest","compiler":"clang"}]'
-            || '[{"arch":"x64","os":"windows-latest","compiler":"clang"},{"arch":"arm64","os":"windows-11-vs2026-arm","compiler":"clang"}]')) }}
+            && '[{"arch":"x64","os":"windows-latest","compiler":"msvc"}]'
+            || '[{"arch":"x64","os":"windows-latest","compiler":"msvc"},{"arch":"arm64","os":"windows-11-vs2026-arm","compiler":"clang"}]')) }}
     needs: check_build_script
     # id-token lets release builds sign through Google Cloud Workload Identity Federation (see
     # "Configure code signing" in build_orca.yml); the rest is what the build already used.
