@@ -1089,7 +1089,7 @@ jobs:
             size="${size} / $(awk "BEGIN {printf \"%.1f\", $max_kib/1048576}") GiB ($(awk "BEGIN {printf \"%.1f\", $size_kib*100/$max_kib}")%)"
           fi
           # The build steps leave their wall time behind: the summary leads with
-          # what the cache bought.
+          # what the cache bought. Use markdown so each stat is scannable.
           took=""
           if [ -f "$RUNNER_TEMP/build_seconds" ]; then
             secs=$(tr -dc '0-9' < "$RUNNER_TEMP/build_seconds")
@@ -1101,13 +1101,20 @@ jobs:
               else
                 took="${secs}s"
               fi
-              took="built in ${took}, "
+              took="built in ${took}"
             fi
           fi
-          # Compact one-line annotation for the job summary
-          echo "ccache: ${took}${pct}% hit rate (${hits}/${total}), ${size}" >> $GITHUB_STEP_SUMMARY
-          # Also as a workflow command annotation (appears in job log)
-          echo "::notice title=ccache stats::${took}${pct}% hit rate (${hits}/${total}), ${size}"
+          # Markdown table for the job summary under this step.
+          echo "## ccache stats" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Build time | ${took} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Hit rate | **${pct}%** (${hits}/${total}) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Cache used | ${size} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          # Also as a workflow command annotation (one line in the job log)
+          echo "::notice title=ccache stats::${took}, ${pct}% hit rate (${hits}/${total}), ${size}"
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save
