@@ -187,19 +187,54 @@ jobs:
               choco install nasm -y 2>$null | Out-Null
             }
 
-            # Install clang-cl component when compiler is clang (needed for deps build)
-            # windows-2022 has clang-cl pre-installed in VS 2022 Enterprise; winget is not available.
-            # Without it on Windows: clang-cl not pre-installed on hosted
+            # Install Clang 22+ when compiler is clang (needed for deps build)
+            # windows-latest ships Clang-cl 20.1.8 which is too old for MSVC STL 14.52
+            # (requires Clang 22+ for Boost.Container).
+            # Chocolatey is available on GitHub-hosted Windows runners.
             if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
-              $clangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
-              if (Test-Path $clangClPath) {
-                Write-Host "clang-cl found at $clangClPath"
+              $llvmClangPath = "C:\Program Files\LLVM\bin\clang-cl.exe"
+              $vsClangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
+              $clangClFound = $false
+              $clangVersion = 0
+
+              # Check standalone LLVM first (takes precedence on PATH)
+              if (Test-Path $llvmClangPath) {
+                $output = & $llvmClangPath --version 2>$null | Select-Object -First 1
+                if ($output -match '(\d+)\.') {
+                  $clangVersion = [int]$matches[1]
+                  $clangClFound = $true
+                  Write-Host "clang-cl $clangVersion found at $llvmClangPath"
+                }
+              }
+
+              # Fallback to VS-installed clang-cl
+              if (-not $clangClFound -and (Test-Path $vsClangClPath)) {
+                $output = & $vsClangClPath --version 2>$null | Select-Object -First 1
+                if ($output -match '(\d+)\.') {
+                  $clangVersion = [int]$matches[1]
+                  $clangClFound = $true
+                  Write-Host "clang-cl $clangVersion found at $vsClangClPath"
+                }
+              }
+
+              if (-not $clangClFound) {
+                Write-Host "clang-cl not found; installing LLVM via Chocolatey..."
+                $needInstall = $true
+              } elseif ($clangVersion -lt 22) {
+                Write-Host "clang-cl $clangVersion is too old (< 22); installing newer LLVM via Chocolatey..."
+                $needInstall = $true
               } else {
-                Write-Host "Installing VS clang-cl component via winget..."
-                if (Get-Command winget -ErrorAction SilentlyContinue) {
-                  winget install --id Microsoft.VisualStudio.Component.VC.Llvm.Clang --source winget --accept-source-agreements --accept-package-agreements --silent 2>&1 | Write-Host
+                Write-Host "clang-cl $clangVersion is sufficient (>= 22)"
+                $needInstall = $false
+              }
+
+              if ($needInstall) {
+                choco install llvm -y --force 2>&1 | Write-Host
+                if (Test-Path $llvmClangPath) {
+                  echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_PATH
+                  Write-Host "Added C:\Program Files\LLVM\bin to PATH"
                 } else {
-                  Write-Warning "winget not available; clang-cl not found at expected path. Build may fail."
+                  Write-Warning "clang-cl not found after LLVM installation; build may fail."
                 }
               }
             }
