@@ -1105,7 +1105,7 @@ jobs:
             fi
           fi
           # Markdown table for the job summary under this step.
-          echo "## ${{ inputs.preset }} ccache stats" >> "$GITHUB_STEP_SUMMARY"
+          echo "## ${{ inputs.os }} ${{ inputs.arch }} ccache stats" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
@@ -1114,7 +1114,7 @@ jobs:
           echo "| Cache used | ${size} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           # Also as a workflow command annotation (one line in the job log)
-          echo "::notice title=ccache stats (${{ inputs.preset }})::${took}, ${pct}% cache hit rate (${hits}/${total}), ${size}"
+          echo "::notice title=ccache stats (${{ inputs.os }} ${{ inputs.arch }})::${took}, ${pct}% cache hit rate (${hits}/${total}), ${size}"
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save
