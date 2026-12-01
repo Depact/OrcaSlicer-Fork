@@ -274,7 +274,9 @@ jobs:
         env:
           ORCA_TESTS_BUILD_ONLY: ${{ inputs.arch == 'arm64' && '1' || '' }}
         run: |
+          start=$(date +%s)
           ./build_release_macos.sh -s -n -x ${{ !vars.SELF_HOSTED && '-j 3' || '' }} -a ${{ inputs.arch }} -t 10.15 ${{ inputs.arch == 'arm64' && '-T' || '' }}
+          echo $(( $(date +%s) - start )) > "$RUNNER_TEMP/build_seconds"
 
       - name: Pack unit tests mac
         if: runner.os == 'macOS' && !inputs.macos-combine-only && inputs.arch == 'arm64'
@@ -629,6 +631,7 @@ jobs:
         # otherwise win on PATH. Hosted images preinstall it; the self-hosted
         # runner gets a cached portable copy.
         run: |
+          $buildStart = Get-Date
           & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
           # cache-path is the install directory inside the deps build directory.
           $deps = (Split-Path "${{ github.workspace }}/${{ inputs.cache-path }}").Replace('\', '/')
@@ -649,6 +652,9 @@ jobs:
           # Bind the switch directly: splatting a string binds it positionally and breaks
           # parameter binding on build_win.ps1.
           & "${{ github.workspace }}\build_win.ps1" -Slicer -Tests -InstallSlicer -Arch ${{ inputs.arch }} -SlicerDir $env:BUILD_DIR -DepsDir $deps -ClangCl:$useClangCl -Ninja:$useNinja -Msvc:$useMsvc -Msbuild:$useMsbuild -Cache:$useCache -Clean:$cleanBuild
+          # The ccache annotation leads with this, so keep the clock as narrow as
+          # the build itself.
+          [int]((Get-Date) - $buildStart).TotalSeconds | Set-Content "$env:RUNNER_TEMP\build_seconds"
         shell: powershell
 
       - name: Build system preset cache (Windows)
@@ -906,6 +912,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          start=$(date +%s)
           # Build + tar the unit tests (-t) on both Linux legs so each arch
           # (x86_64 + aarch64) gets tested by its own unit_tests_linux_* job.
           ./build_linux.sh -istrlL
@@ -915,6 +922,7 @@ jobs:
           chmod +x "$appimage"
           # CMakeFiles holds only object files and precompiled headers, which ctest never reads.
           tar -cf build_tests.tar --exclude='*/CMakeFiles' build/tests
+          echo $(( $(date +%s) - start )) > "$RUNNER_TEMP/build_seconds"
 
         # Use tar because upload-artifacts won't always preserve directory structure
         # and doesn't preserve file permissions
@@ -1080,10 +1088,26 @@ jobs:
           if [ "$max_kib" -gt 0 ]; then
             size="${size} / $(awk "BEGIN {printf \"%.1f\", $max_kib/1048576}") GiB ($(awk "BEGIN {printf \"%.1f\", $size_kib*100/$max_kib}")%)"
           fi
+          # The build steps leave their wall time behind: the summary leads with
+          # what the cache bought.
+          took=""
+          if [ -f "$RUNNER_TEMP/build_seconds" ]; then
+            secs=$(tr -dc '0-9' < "$RUNNER_TEMP/build_seconds")
+            if [ -n "$secs" ]; then
+              if [ "$secs" -ge 3600 ]; then
+                took="$(awk "BEGIN {printf \"%dh %02dm %02ds\", int($secs/3600), int(($secs % 3600)/60), $secs % 60}")"
+              elif [ "$secs" -ge 60 ]; then
+                took="$(awk "BEGIN {printf \"%dm %02ds\", int($secs/60), $secs % 60}")"
+              else
+                took="${secs}s"
+              fi
+              took="built in ${took}, "
+            fi
+          fi
           # Compact one-line annotation for the job summary
-          echo "ccache: ${pct}% hit rate (${hits}/${total}), ${size}" >> $GITHUB_STEP_SUMMARY
+          echo "ccache: ${took}${pct}% hit rate (${hits}/${total}), ${size}" >> $GITHUB_STEP_SUMMARY
           # Also as a workflow command annotation (appears in job log)
-          echo "::notice title=ccache stats::${pct}% hit rate (${hits}/${total}), ${size}"
+          echo "::notice title=ccache stats::${took}${pct}% hit rate (${hits}/${total}), ${size}"
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save
