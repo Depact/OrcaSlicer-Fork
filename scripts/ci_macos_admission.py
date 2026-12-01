@@ -53,7 +53,7 @@ RESERVE = 2
 ARCH_PREFIX = "build_macos_arch ("
 GATE = "Wait for a macOS runner"
 PRIORITY_GATE = GATE + " (priority)"
-FINAL_JOBS = {"Build macOS Universal", "macOS arm64"}
+FINAL_JOBS = {"Build macOS Universal", "Unit tests (macOS arm64)"}
 # Must match the cron in build_all.yml.
 NIGHTLY_UTC = datetime.time(2, 15)
 NIGHTLY_REPO = "OrcaSlicer/OrcaSlicer"

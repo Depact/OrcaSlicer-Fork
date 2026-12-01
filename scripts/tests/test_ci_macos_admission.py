@@ -37,7 +37,7 @@ def build(arch, status="in_progress"):
 
 CHECK_CACHE = job("build_macos_arch (arm64) / Check Cache", labels=("ubuntu-24.04",))
 UNIVERSAL_DONE = job("Build macOS Universal / Build")
-TESTS_DONE = job("macOS arm64 / Unit Tests")
+TESTS_DONE = job("Unit tests (macOS arm64) / Unit Tests")
 WORKFLOWS = ["build_all.yml", "build_optional.yml"]
 PUSH = {"id": 1, "event": "push", "head_branch": "main", "status": "in_progress"}
 PR = {"id": 2, "event": "pull_request", "head_branch": "topic", "status": "in_progress"}
@@ -48,7 +48,7 @@ class MacosDoneTest(unittest.TestCase):
         self.assertFalse(admission.macos_done([CHECK_CACHE, build("arm64", "completed")]))
 
     def test_not_done_while_a_final_job_runs(self):
-        running = job("macOS arm64 / Unit Tests", "in_progress", None)
+        running = job("Unit tests (macOS arm64) / Unit Tests", "in_progress", None)
         self.assertFalse(admission.macos_done([UNIVERSAL_DONE, running]))
 
     def test_done_when_the_final_jobs_finished(self):
@@ -57,7 +57,7 @@ class MacosDoneTest(unittest.TestCase):
     def test_done_when_the_final_jobs_were_skipped(self):
         # A skipped caller job is listed under its own name, without labels.
         skipped = [job("Build macOS Universal", conclusion="skipped", labels=()),
-                   job("macOS arm64", conclusion="skipped", labels=())]
+                   job("Unit tests (macOS arm64)", conclusion="skipped", labels=())]
         self.assertTrue(admission.macos_done(skipped))
 
 
@@ -105,7 +105,7 @@ class RunDemandTest(unittest.TestCase):
         built = [gate("arm64"), gate("x86_64"), build("arm64", "completed"), build("x86_64", "completed")]
         self.assertEqual(admission.run_demand(PR, built), 0)
         queued = [job("Build macOS Universal / Build", "queued", None),
-                  job("macOS arm64 / Unit Tests", "in_progress", None)]
+                  job("Unit tests (macOS arm64) / Unit Tests", "in_progress", None)]
         self.assertEqual(admission.run_demand(PR, built + queued), 2)
 
     def test_pull_request_releases_when_macos_is_done(self):

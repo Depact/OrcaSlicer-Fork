@@ -221,7 +221,7 @@ jobs:
     secrets: inherit
   # One test job per built arch, on the runner that built it.
   unit_tests_linux_x86_64:
-    name: Linux x86_64
+    name: Unit tests (Linux x86_64)
     needs: build_linux
     if: ${{ !cancelled() && success() }}
     uses: ./.github/workflows/unit_tests.yml
@@ -229,7 +229,7 @@ jobs:
       os: ${{ vars.SELF_HOSTED && 'orca-lnx-server' || 'ubuntu-24.04' }}
       artifact: ${{ github.sha }}-tests-linux-x86_64
   unit_tests_linux_aarch64:
-    name: Linux aarch64
+    name: Unit tests (Linux aarch64)
     needs: build_linux
     if: ${{ !cancelled() && success() && !vars.SELF_HOSTED }}
     uses: ./.github/workflows/unit_tests.yml
@@ -238,7 +238,7 @@ jobs:
       artifact: ${{ github.sha }}-tests-linux-aarch64
   # The explicit result, as the script tests ahead of the build may be skipped.
   unit_tests_windows_x64:
-    name: Windows x64
+    name: Unit tests (Windows x64)
     needs: build_windows
     if: ${{ !cancelled() && needs.build_windows.result == 'success' }}
     uses: ./.github/workflows/unit_tests.yml
@@ -246,7 +246,7 @@ jobs:
       os: ${{ vars.SELF_HOSTED && 'orca-win-server' || 'windows-latest' }}
       artifact: ${{ github.sha }}-tests-windows-x64
   unit_tests_windows_arm64:
-    name: Windows arm64
+    name: Unit tests (Windows arm64)
     needs: build_windows
     if: ${{ !cancelled() && needs.build_windows.result == 'success' && !vars.SELF_HOSTED && github.event_name != 'pull_request' }}
     uses: ./.github/workflows/unit_tests.yml
@@ -255,7 +255,7 @@ jobs:
       artifact: ${{ github.sha }}-tests-windows-arm64
       test-dir: build-arm64/tests
   unit_tests_macos_arm64:
-    name: macOS arm64
+    name: Unit tests (macOS arm64)
     needs: build_macos_arch
     if: ${{ !cancelled() && success() }}
     uses: ./.github/workflows/unit_tests.yml
@@ -267,7 +267,7 @@ jobs:
   # GitHub-hosted only, as the job installs Xvfb, Openbox and the AppImage's
   # host libraries with apt.
   mcp_sweep_linux_x86_64:
-    name: Linux x86_64
+    name: MCP sweep (Linux x86_64)
     needs: build_linux
     if: ${{ !cancelled() && success() && !inputs.build-deps-only && !vars.SELF_HOSTED }}
     uses: ./.github/workflows/mcp_sweep.yml
@@ -283,7 +283,7 @@ jobs:
   # clock and the random() seed of custom g-code are fixed for that, or every
   # slice that prints the time would differ.
   slice_check_linux:
-    name: Slice check (Linux ${{ vars.SELF_HOSTED && 'x86_64' || 'aarch64' }})
+    name: Slice check (Linux)
     needs: build_linux
     if: ${{ !cancelled() && success() }}
     # Follows whichever Linux leg built the validator.
