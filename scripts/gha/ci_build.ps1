@@ -111,9 +111,9 @@ $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 if ($RunId) {
     Write-Host "[1/3] Attaching to existing run #$RunId (no dispatch)" -ForegroundColor Yellow
     $run = Get-RunDetails -Repo $Repo -RunId $RunId -Token $Token
+    Write-Host "  Run link:  $($run.html_url)" -ForegroundColor Cyan
     if (-not $Wait) {
         Write-Host "  Status: $($run.status) ($($run.conclusion))" -ForegroundColor Cyan
-        Write-Host "  $($run.html_url)" -ForegroundColor Cyan
         exit 0
     }
 } else {
@@ -153,7 +153,6 @@ if ($RunId) {
 
     if (-not $Wait) {
         Write-Host "[3/4] Dispatched. Not waiting (-Wait `$false)." -ForegroundColor Green
-        Write-Host "Check progress at: https://github.com/$Repo/actions" -ForegroundColor Cyan
         exit 0
     }
 
@@ -181,6 +180,7 @@ if ($RunId) {
 }
 
 Write-Host "  Found run #${RunId}: $($run.display_title)" -ForegroundColor Green
+Write-Host "  Run link:  $($run.html_url)" -ForegroundColor Cyan
 Write-Host "[4/4] Monitoring run #${RunId}..." -ForegroundColor Yellow
 
 function Watch-Run {

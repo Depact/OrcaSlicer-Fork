@@ -277,6 +277,7 @@ function Dispatch-Workflow {
     $endpoint = "/repos/$Repo/actions/workflows/$WorkflowId/dispatches"
     Invoke-GitHubApi -Method POST -Endpoint $endpoint -Headers $headers -Body $body -ExpectedStatus 204
     Write-Host "Workflow '$WorkflowId' dispatched on ref '$Ref'"
+    Write-Host "  Workflow page: https://github.com/$Repo/actions/workflows/$WorkflowId"
 }
 
 <#
