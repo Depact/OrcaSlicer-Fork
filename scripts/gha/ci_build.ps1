@@ -8,7 +8,7 @@
     3. Waits for completion with live progress updates (shows running jobs, runner info)
     4. Reports final status with job summary (success/failed/skipped counts)
 .PARAMETER Repo
-    Repository in 'owner/repo' format (default: Depact/OrcaSlicer)
+    Repository in 'owner/repo' format (default: Depact/OrcaSlicer-Fork)
 .PARAMETER Branch
     Branch to build (default: current git branch)
 .PARAMETER Workflow
@@ -30,11 +30,11 @@
 #>
 
 param(
-    [string]$Repo = "Depact/OrcaSlicer",
+    [string]$Repo = "Depact/OrcaSlicer-Fork",
     [string]$Branch,
     [string]$Workflow = "build_all.yml",
-    [string]$Token = $env:GITHUB_TOKEN,
-    [switch]$Wait = $true,
+    [string]$Token,
+    [bool]$Wait = $true,
     [int]$TimeoutMinutes = 180,
     [hashtable]$Inputs = @{}
 )
@@ -49,6 +49,32 @@ function Get-CurrentBranch {
         if ($LASTEXITCODE -eq 0 -and $branch) { return $branch.Trim() }
     } catch {}
     return "main"
+}
+
+function Get-StateColor {
+    param([string]$State)
+    switch ($State) {
+        'success' { 'Green' }
+        'failure' { 'Red' }
+        'in_progress' { 'Yellow' }
+        'cancelled' { 'DarkYellow' }
+        'timed_out' { 'Red' }
+        default { 'Gray' }
+    }
+}
+
+# Dispatch and cancel need the 'workflow' scope, which the GITHUB_TOKEN user env
+# var does not carry. Fall back to the token Git Credential Manager holds for Depact.
+if (-not $Token) {
+    $Token = $env:GITHUB_TOKEN
+    if (-not ($Token -and (Test-TokenScope -Token $Token -Scope 'workflow'))) {
+        $stored = Get-StoredGitHubToken
+        if ($stored -and (Test-TokenScope -Token $stored -Scope 'workflow')) {
+            if ($Token) { Write-Host "Note:      \$env:GITHUB_TOKEN lacks 'workflow' scope, using the stored Depact credential" -ForegroundColor DarkYellow }
+            $Token = $stored
+        }
+    }
+    if (-not $Token) { throw "No usable GitHub token. Set `$env:GITHUB_TOKEN or run: [Environment]::SetEnvironmentVariable('GITHUB_TOKEN', '<token>', 'User')" }
 }
 
 $targetBranch = if ($Branch) { $Branch } else { Get-CurrentBranch }
@@ -91,15 +117,15 @@ if ($cancelledCount -gt 0) {
 
 # Step 2: Dispatch new workflow
 Write-Host "[2/4] Dispatching $Workflow on '$targetBranch'..." -ForegroundColor Yellow
+$dispatchTime = (Get-Date).ToUniversalTime()
 try {
     Dispatch-Workflow -Repo $Repo -WorkflowId $Workflow -Ref $targetBranch -Inputs $Inputs -Token $Token
 } catch {
     throw "Failed to dispatch workflow: $_"
 }
 
-# If not waiting, exit early
 if (-not $Wait) {
-    Write-Host "[3/4] Dispatched. Not waiting (--Wait false)." -ForegroundColor Green
+    Write-Host "[3/4] Dispatched. Not waiting (-Wait `$false)." -ForegroundColor Green
     Write-Host "Check progress at: https://github.com/$Repo/actions" -ForegroundColor Cyan
     exit 0
 }
@@ -117,10 +143,13 @@ do {
     if ($elapsed -gt $timeout) {
         throw "Timeout waiting for workflow to start (${TimeoutMinutes}min)"
     }
-    $runs = Get-Runs -Repo $Repo -Branch $targetBranch -Event "workflow_dispatch" -PerPage 5 -Token $Token
+    $runs = Get-Runs -Repo $Repo -Branch $targetBranch -Event "workflow_dispatch" -PerPage 10 -Token $Token
     if ($runs.workflow_runs) {
-        # Find the most recent dispatch for our workflow
-        $candidate = $runs.workflow_runs | Where-Object { $_.name -like "*build*" } | Select-Object -First 1
+        # Older dispatches on the branch sit in this list, so match one created after
+        # the dispatch call, allowing 60s of clock skew between us and GitHub.
+        $candidate = $runs.workflow_runs |
+            Where-Object { $_.name -like "*build*" -and ([datetime]$_.created_at).ToUniversalTime() -ge $dispatchTime.AddSeconds(-60) } |
+            Select-Object -First 1
         if ($candidate) {
             $runId = $candidate.id
             $run = $candidate
@@ -172,7 +201,7 @@ do {
         if (-not $lastJobStatus.ContainsKey($key) -or $lastJobStatus[$key] -ne $state) {
             $runner = if ($job.runner_name) { " [$($job.runner_name)]" } else { "" }
             $labels = if ($job.runner_labels) { " ($($job.runner_labels -join ','))" } else { "" }
-            Write-Host "  Job: $($job.name) -> $state$runner$labels" -ForegroundColor (if ($state -eq 'success') { 'Green' } elseif ($state -eq 'failure') { 'Red' } elseif ($state -eq 'in_progress') { 'Yellow' } else { 'Gray' })
+            Write-Host "  Job: $($job.name) -> $state$runner$labels" -ForegroundColor (Get-StateColor $state)
             $lastJobStatus[$key] = $state
             $changed = $true
         }
@@ -193,7 +222,7 @@ do {
 
 # Step 5: Final report
 Write-Host ""
-Write-Host "=== BUILD COMPLETE ===" -ForegroundColor (if ($conclusion -eq 'success') { 'Green' } else { 'Red' })
+Write-Host "=== BUILD COMPLETE ===" -ForegroundColor (Get-StateColor $(if ($conclusion -eq 'success') { 'success' } else { 'failure' }))
 Write-Host "Run:       #$runId"
 Write-Host "Workflow:  $($runDetails.name)"
 Write-Host "Branch:    $($runDetails.head_branch)"
@@ -214,7 +243,7 @@ if ($finalJobs.jobs) {
 
 Write-Host "Job Summary:" -ForegroundColor Cyan
 Write-Host "  OK:      $($summary.success)"
-Write-Host "  FAIL:    $($summary.failure)" -ForegroundColor (if ($summary.failure -gt 0) { 'Red' } else { 'Gray' })
+Write-Host "  FAIL:    $($summary.failure)" -ForegroundColor $(if ($summary.failure -gt 0) { 'Red' } else { 'Gray' })
 Write-Host "  CANCEL:  $($summary.cancelled)"
 Write-Host "  SKIP:    $($summary.skipped)"
 Write-Host "  OTHER:   $($summary.other)"

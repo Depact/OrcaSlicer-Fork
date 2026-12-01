@@ -15,11 +15,88 @@ $script:DefaultHeaders = @{
     "X-GitHub-Api-Version" = "2022-11-28"
 }
 $script:DefaultToken = $env:GITHUB_TOKEN
+$script:CredentialTarget = "git:https://Depact@github.com"
+
+function Get-StoredGitHubToken {
+    <#
+    .SYNOPSIS
+        Read the GitHub token Git Credential Manager stored for Depact.
+    .DESCRIPTION
+        The credential at 'git:https://Depact@github.com' is a gho_ token with
+        gist, repo and workflow scope, so it can dispatch and cancel runs. The
+        GITHUB_TOKEN user env var only carries 'repo'.
+    #>
+    param([string]$Target = $script:CredentialTarget)
+    if (-not ("Win32.Cred" -as [type])) {
+        Add-Type -Namespace Win32 -Name Cred -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+public struct CREDENTIAL {
+  public uint Flags;
+  public uint Type;
+  public string TargetName;
+  public string Comment;
+  public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+  public uint CredentialBlobSize;
+  public IntPtr CredentialBlob;
+  public uint Persist;
+  public uint AttributeCount;
+  public IntPtr Attributes;
+  public string TargetAlias;
+  public string UserName;
+}
+[DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+public static extern bool CredReadW(string target, uint type, uint flags, out IntPtr credential);
+[DllImport("advapi32.dll")]
+public static extern void CredFree(IntPtr cred);
+'@
+    }
+    $ptr = [IntPtr]::Zero
+    if (-not [Win32.Cred]::CredReadW($Target, 1, 0, [ref]$ptr)) { return $null }
+    try {
+        $c = [Runtime.InteropServices.Marshal]::PtrToStructure($ptr, [type][Win32.Cred+CREDENTIAL])
+        $blob = [byte[]]::new($c.CredentialBlobSize)
+        if ($c.CredentialBlobSize -gt 0) {
+            [Runtime.InteropServices.Marshal]::Copy($c.CredentialBlob, $blob, 0, $c.CredentialBlobSize)
+        }
+        [Text.Encoding]::Unicode.GetString($blob).TrimEnd([char]0)
+    } finally {
+        [Win32.Cred]::CredFree($ptr)
+    }
+}
 
 function Get-AuthHeaders {
     param([string]$Token)
-    $t = if ($Token) { $Token } elseif ($script:DefaultToken) { $script:DefaultToken } else { throw "No GitHub token provided. Set \$env:GITHUB_TOKEN or pass -Token." }
+    $t = if ($Token) { $Token } elseif ($script:DefaultToken) { $script:DefaultToken } else { Get-StoredGitHubToken }
+    if (-not $t) { throw "No GitHub token provided. Set \$env:GITHUB_TOKEN or pass -Token." }
     @{ Authorization = "Bearer $t" } + $script:DefaultHeaders
+}
+
+function Test-TokenScope {
+    <#
+    .SYNOPSIS
+        Check whether a token carries a given OAuth scope.
+    .DESCRIPTION
+        GitHub only reveals scopes on a 200 from /user, so this probes that endpoint
+        and parses X-OAuth-Scopes. Fine-grained PATs report no scopes and are treated
+        as unknown, which returns $true so the caller still tries them.
+    #>
+    param(
+        [string]$Token,
+        [string]$Scope = "workflow"
+    )
+    $t = if ($Token) { $Token } else { Get-StoredGitHubToken }
+    if (-not $t) { return $false }
+    try {
+        $resp = Invoke-WebRequest -Uri "$script:ApiBase/user" -UseBasicParsing -Headers @{
+            Authorization = "token $t"
+            'User-Agent'  = 'OrcaCI'
+        } -ErrorAction Stop
+        $scopes = $resp.Headers['X-OAuth-Scopes']
+        if (-not $scopes) { return $true }
+        return (($scopes -split ',') | ForEach-Object { $_.Trim() }) -contains $Scope
+    } catch {
+        return $false
+    }
 }
 
 function Invoke-GitHubApi {
@@ -57,7 +134,7 @@ function Invoke-GitHubApi {
 .DESCRIPTION
     Retrieves workflow runs for a repository, with filters for branch, status, event, and pagination.
 .PARAMETER Repo
-    Repository in 'owner/repo' format (default: Depact/OrcaSlicer)
+    Repository in 'owner/repo' format (default: Depact/OrcaSlicer-Fork)
 .PARAMETER Branch
     Filter by branch name (e.g., 'main', 'feat/build-performance')
 .PARAMETER Status
@@ -79,7 +156,7 @@ function Invoke-GitHubApi {
 #>
 function Get-Runs {
     param(
-        [string]$Repo = "Depact/OrcaSlicer",
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
         [string]$Branch,
         [string]$Status,
         [string]$Conclusion,
@@ -112,7 +189,7 @@ function Get-Runs {
 #>
 function Get-RunDetails {
     param(
-        [string]$Repo = "Depact/OrcaSlicer",
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
         [long]$RunId,
         [string]$Token
     )
@@ -136,7 +213,7 @@ function Get-RunDetails {
 #>
 function Get-Jobs {
     param(
-        [string]$Repo = "Depact/OrcaSlicer",
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
         [long]$RunId,
         [string]$Token
     )
@@ -160,7 +237,7 @@ function Get-Jobs {
 #>
 function Cancel-Run {
     param(
-        [string]$Repo = "Depact/OrcaSlicer",
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
         [long]$RunId,
         [string]$Token
     )
@@ -188,7 +265,7 @@ function Cancel-Run {
 #>
 function Dispatch-Workflow {
     param(
-        [string]$Repo = "Depact/OrcaSlicer",
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
         [string]$WorkflowId,
         [string]$Ref = "main",
         [hashtable]$Inputs = @{},
@@ -223,4 +300,4 @@ function Format-Duration {
     return $parts -join " "
 }
 
-Export-ModuleMember -Function Get-Runs, Get-RunDetails, Get-Jobs, Cancel-Run, Dispatch-Workflow, Format-Duration
+Export-ModuleMember -Function Get-Runs, Get-RunDetails, Get-Jobs, Cancel-Run, Dispatch-Workflow, Format-Duration, Get-StoredGitHubToken, Test-TokenScope
