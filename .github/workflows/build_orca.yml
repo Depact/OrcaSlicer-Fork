@@ -1055,25 +1055,35 @@ jobs:
         if: ${{ always() && steps.ccache.outcome == 'success' }}
         shell: bash
         run: |
-          # Parse machine-readable stats
-          hits=$(grep -E '^(direct_cache_hit|local_storage_hit|preprocessed_cache_hit|remote_storage_hit)\t' ccache_stats.txt | cut -f2 | awk '{sum+=$1} END {print sum}')
-          misses=$(grep -E '^(direct_cache_miss|local_storage_miss|preprocessed_cache_miss|remote_storage_miss)\t' ccache_stats.txt | cut -f2 | awk '{sum+=$1} END {print sum}')
-          size_kib=$(grep '^cache_size_kibibyte\t' ccache_stats.txt | cut -f2)
-          max_size_kib=$(grep '^max_cache_size_kibibyte\t' ccache_stats.txt | cut -f2)
-          hits=${hits:-0}
-          misses=${misses:-0}
+          # ccache --print-stats writes "<counter>\t<value>". Match on field 1 with
+          # awk: grep does not expand \t in ERE, it looks for a literal "t", and a
+          # grep that matches nothing aborts the step under bash -e without a word.
+          # Hits are direct plus preprocessed lookups; local_storage_hit and
+          # remote_storage_hit count storage reads and overlap with them, so adding
+          # the four together would double the numbers.
+          hits=$(awk -F'\t' '$1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { hits += $2 } END { print hits + 0 }' ccache_stats.txt)
+          misses=$(awk -F'\t' '$1 == "cache_miss" { m = $2 } END { print m + 0 }' ccache_stats.txt)
+          size_kib=$(awk -F'\t' '$1 == "cache_size_kibibyte" { k = $2 } END { print k + 0 }' ccache_stats.txt)
+          max_kib=$(awk -F'\t' '$1 == "max_cache_size_kibibyte" { k = $2 } END { print k + 0 }' ccache_stats.txt)
           total=$((hits + misses))
-          if [ $total -gt 0 ]; then
+          if [ "$total" -gt 0 ]; then
             pct=$(awk "BEGIN {printf \"%.1f\", $hits*100/$total}")
           else
             pct="0.0"
           fi
-          size_mib=$(awk "BEGIN {printf \"%.1f\", $size_kib/1024}")
-          max_mib=$(awk "BEGIN {printf \"%.1f\", $max_size_kib/1024}")
+          size="${size_kib} KiB"
+          if [ "$size_kib" -gt 1048576 ]; then
+            size="$(awk "BEGIN {printf \"%.1f\", $size_kib/1048576}") GiB"
+          elif [ "$size_kib" -gt 1024 ]; then
+            size="$((size_kib / 1024)) MiB"
+          fi
+          if [ "$max_kib" -gt 0 ]; then
+            size="${size} / $(awk "BEGIN {printf \"%.1f\", $max_kib/1048576}") GiB ($(awk "BEGIN {printf \"%.1f\", $size_kib*100/$max_kib}")%)"
+          fi
           # Compact one-line annotation for the job summary
-          echo "ccache: ${pct}% hit rate (${hits}/${total}), ${size_mib} / ${max_mib} MiB ($(awk "BEGIN {printf \"%.2f%%\", $size_kib*100/$max_size_kib}"))" >> $GITHUB_STEP_SUMMARY
+          echo "ccache: ${pct}% hit rate (${hits}/${total}), ${size}" >> $GITHUB_STEP_SUMMARY
           # Also as a workflow command annotation (appears in job log)
-          echo "::notice title=ccache stats::${pct}% hit rate (${hits}/${total}), ${size_mib} / ${max_mib} MiB"
+          echo "::notice title=ccache stats::${pct}% hit rate (${hits}/${total}), ${size}"
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save

@@ -79,6 +79,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   
 
+# Builds drop their own older ccache entries, which needs actions: write. The
+# release deploys upload assets with the same token (contents: write) and the
+# Windows signing authenticates to Google Cloud through OIDC (id-token: write).
+# A pull request from a fork gets a read-only token whatever is listed here.
+permissions:
+  contents: write
+  id-token: write
+  actions: write
+
 jobs:
   # build_win.bat and two of the scripts it runs ship test suites. They run
   # before the Windows builds, on a pull request only when it changes one of
