@@ -1110,11 +1110,11 @@ jobs:
           echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Build time | ${took} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Hit rate | **${pct}%** (${hits}/${total}) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Cache Hit rate | **${pct}%** (${hits}/${total}) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Cache used | ${size} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           # Also as a workflow command annotation (one line in the job log)
-          echo "::notice title=ccache stats::${took}, ${pct}% hit rate (${hits}/${total}), ${size}"
+          echo "::notice title=ccache stats::${took}, ${pct}% cache hit rate (${hits}/${total}), ${size}"
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save
