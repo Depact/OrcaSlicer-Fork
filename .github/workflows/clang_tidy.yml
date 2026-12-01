@@ -111,7 +111,7 @@ jobs:
       - name: Fail without this PR's deps cache
         if: steps.changes.outputs.deps == 'true' && steps.wait_check.outcome == 'success' && steps.waited_cache.outputs.cache-hit != 'true'
         run: |
-          echo "::error::No deps cache ${{ steps.changes.outputs.deps-key }}. Check this PR's Linux Build Deps job, then rerun clang-tidy."
+          echo "::error::No deps cache ${{ steps.changes.outputs.deps-key }}. Check this PR's Linux build Deps job, then rerun clang-tidy."
           exit 1
 
       - name: Restore the newest cached deps

@@ -31,12 +31,12 @@ def gate(arch, status="completed", conclusion="success", priority=False):
 
 
 def build(arch, status="in_progress"):
-    return job(f"build_macos_arch ({arch}) / Build Deps / Build OrcaSlicer / Build OrcaSlicer",
+    return job(f"build_macos_arch ({arch}) / Build / OrcaSlicer / Build",
                status, None if status != "completed" else "success")
 
 
 CHECK_CACHE = job("build_macos_arch (arm64) / Check Cache", labels=("ubuntu-24.04",))
-UNIVERSAL_DONE = job("Build macOS Universal / Build OrcaSlicer")
+UNIVERSAL_DONE = job("Build macOS Universal / Build")
 TESTS_DONE = job("macOS arm64 / Unit Tests")
 WORKFLOWS = ["build_all.yml", "build_optional.yml"]
 PUSH = {"id": 1, "event": "push", "head_branch": "main", "status": "in_progress"}
@@ -93,7 +93,7 @@ class RunDemandTest(unittest.TestCase):
         self.assertEqual(admission.run_demand(PR, jobs), 0)
 
     def test_one_arch_let_in_holds_nothing_once_it_failed(self):
-        failed = job("build_macos_arch (arm64) / Build Deps / Build Deps", conclusion="failure")
+        failed = job("build_macos_arch (arm64) / Build / Deps", conclusion="failure")
         self.assertEqual(admission.run_demand(PR, [gate("arm64"), failed]), 0)
 
     def test_both_arches_let_in_hold_only_what_still_builds(self):
@@ -104,7 +104,7 @@ class RunDemandTest(unittest.TestCase):
     def test_universal_build_and_tests_count_once_queued(self):
         built = [gate("arm64"), gate("x86_64"), build("arm64", "completed"), build("x86_64", "completed")]
         self.assertEqual(admission.run_demand(PR, built), 0)
-        queued = [job("Build macOS Universal / Build OrcaSlicer", "queued", None),
+        queued = [job("Build macOS Universal / Build", "queued", None),
                   job("macOS arm64 / Unit Tests", "in_progress", None)]
         self.assertEqual(admission.run_demand(PR, built + queued), 2)
 

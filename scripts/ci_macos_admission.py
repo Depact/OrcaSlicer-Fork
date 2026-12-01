@@ -95,7 +95,7 @@ def arch_built(jobs, arch):
     """True once the arch's app build finished, or one of its jobs failed or was cancelled."""
     own = [job for job in jobs if arch_of(job) == arch]
     return any(job["conclusion"] in ("failure", "cancelled") for job in own) or \
-        any(" / Build OrcaSlicer" in job["name"] and job["status"] == "completed" for job in own)
+        any(job["name"].endswith(" / Build") and job["status"] == "completed" for job in own)
 
 
 def priority_waiting(jobs):

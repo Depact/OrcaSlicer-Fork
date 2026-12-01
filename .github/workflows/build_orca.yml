@@ -37,7 +37,7 @@ on:
 
 jobs:
   build_orca:
-    name: Build OrcaSlicer
+    name: Build
     runs-on: ${{ inputs.os }}
     env:
       date:

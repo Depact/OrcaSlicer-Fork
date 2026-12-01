@@ -42,7 +42,7 @@ on:
 
 jobs:
   build_deps:
-    name: Build Deps
+    name: Deps
     if: ${{ !cancelled() && (inputs.build-deps-only || inputs.force-build || inputs.valid-cache != true) }}
     runs-on: ${{ inputs.os }}
     env:
@@ -260,7 +260,7 @@ jobs:
           path: ${{ github.workspace }}/${{ inputs.cache-path }}/**
 
   build_orca:
-    name: Build OrcaSlicer
+    name: OrcaSlicer
     needs: [build_deps]
     if: ${{ !cancelled() && !inputs.build-deps-only && (inputs.force-build || (inputs.valid-cache == true && needs.build_deps.result == 'skipped') || (inputs.valid-cache != true && success())) }}
     uses: ./.github/workflows/build_orca.yml

@@ -225,7 +225,7 @@ jobs:
     steps: *macos_admission_steps
 
   build_deps: # call next step
-    name: Build Deps
+    name: Build
     needs: [check_cache, wait_for_deps, macos_admission, macos_admission_priority]
     # A failed wait counts as no cache, so the deps are built here. A failed
     # admission still builds rather than skip macOS.
