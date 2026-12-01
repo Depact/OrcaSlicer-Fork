@@ -67,7 +67,7 @@ public static extern void CredFree(IntPtr cred);
 function Get-AuthHeaders {
     param([string]$Token)
     $t = if ($Token) { $Token } elseif ($script:DefaultToken) { $script:DefaultToken } else { Get-StoredGitHubToken }
-    if (-not $t) { throw "No GitHub token provided. Set \$env:GITHUB_TOKEN or pass -Token." }
+    if (-not $t) { throw "No GitHub token provided. Set the GITHUB_TOKEN env var or pass -Token." }
     @{ Authorization = "Bearer $t" } + $script:DefaultHeaders
 }
 
@@ -148,7 +148,7 @@ function Invoke-GitHubApi {
 .PARAMETER Page
     Page number (1-based)
 .PARAMETER Token
-    GitHub token (uses \$env:GITHUB_TOKEN by default)
+    GitHub token (defaults to the GITHUB_TOKEN env var, then the stored credential)
 .EXAMPLE
     Get-Runs -Branch 'main' -Status 'in_progress'
 .EXAMPLE
@@ -281,6 +281,133 @@ function Dispatch-Workflow {
 
 <#
 .SYNOPSIS
+    Download the console log for a single job.
+.DESCRIPTION
+    The logs endpoint answers with a redirect to a signed blob URL; Invoke-RestMethod
+    follows it and returns the plain text log. Returned as an array of lines.
+.PARAMETER Repo
+    Repository in 'owner/repo' format
+.PARAMETER JobId
+    Job ID (from Get-Jobs)
+.PARAMETER Token
+    GitHub token
+.PARAMETER TailLines
+    Return only the last N lines. 0 (default) returns everything.
+#>
+function Get-JobLogs {
+    param(
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
+        [long]$JobId,
+        [string]$Token,
+        [int]$TailLines = 0
+    )
+    if (-not $JobId) { throw "JobId is required" }
+    $headers = Get-AuthHeaders -Token $Token
+    $text = Invoke-GitHubApi -Method GET -Endpoint "/repos/$Repo/actions/jobs/$JobId/logs" -Headers $headers
+    if ($null -eq $text) { return @() }
+    $lines = @([string]$text -split "\r?\n")
+    if ($TailLines -gt 0 -and $lines.Count -gt $TailLines) {
+        $lines = $lines[($lines.Count - $TailLines)..($lines.Count - 1)]
+    }
+    $lines
+}
+
+<#
+.SYNOPSIS
+    Re-run only the jobs that failed in a completed run.
+.DESCRIPTION
+    Starts a new attempt for the failed jobs. The run ID stays the same and
+    run_attempt increments, so callers must keep polling the same run.
+.PARAMETER Repo
+    Repository in 'owner/repo' format
+.PARAMETER RunId
+    Workflow run ID
+.PARAMETER Token
+    GitHub token
+#>
+function Rerun-FailedJobs {
+    param(
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
+        [long]$RunId,
+        [string]$Token
+    )
+    if (-not $RunId) { throw "RunId is required" }
+    $headers = Get-AuthHeaders -Token $Token
+    Invoke-GitHubApi -Method POST -Endpoint "/repos/$Repo/actions/runs/$RunId/rerun-failed-jobs" -Headers $headers -ExpectedStatus 201
+    Write-Host "Re-run of failed jobs requested for run #$RunId"
+}
+
+<#
+.SYNOPSIS
+    Print why a run failed: failed jobs, failed steps, and the error lines from their logs.
+.DESCRIPTION
+    Reads the jobs of a completed run, then for each failed job prints its failed
+    steps and the lines of its console log that look like the actual cause, capped
+    at MaxLines. Falls back to the log tail when no error pattern matches.
+.PARAMETER Repo
+    Repository in 'owner/repo' format
+.PARAMETER RunId
+    Workflow run ID
+.PARAMETER Token
+    GitHub token
+.PARAMETER MaxLines
+    Max error lines printed per job
+#>
+function Show-RunFailure {
+    param(
+        [string]$Repo = "Depact/OrcaSlicer-Fork",
+        [long]$RunId,
+        [string]$Token,
+        [int]$MaxLines = 40
+    )
+    $jobResponse = Get-Jobs -Repo $Repo -RunId $RunId -Token $Token
+    $failed = @()
+    if ($jobResponse.jobs) {
+        $failed = $jobResponse.jobs | Where-Object {
+            $_.conclusion -in @('failure', 'cancelled', 'timed_out', 'startup_failure')
+        }
+    }
+    if (-not $failed) {
+        Write-Host "No failed jobs reported (the run may have been cancelled before any job started)." -ForegroundColor Yellow
+        return
+    }
+
+    # Lines that carry the reason, not the runner's progress chatter
+    $errorPattern = '##\[error\]|CMake Error|error [A-Z]{1,3}\d{3,4}|fatal error|FAILED:|^Error:|error MSB|make(\[\d+\])?: \*\*\*|Segmentation fault|No space left|exit code'
+
+    foreach ($job in $failed) {
+        Write-Host ""
+        Write-Host "--- $($job.name) [$($job.conclusion)]" -ForegroundColor Red
+        Write-Host "    $($job.html_url)"
+
+        if ($job.steps) {
+            $failedSteps = $job.steps | Where-Object { $_.conclusion -eq 'failure' }
+            if ($failedSteps) {
+                Write-Host "    Failed step(s):" -ForegroundColor Red
+                foreach ($step in $failedSteps) { Write-Host "      - $($step.name)" }
+            }
+        }
+
+        try {
+            $log = Get-JobLogs -Repo $Repo -JobId $job.id -Token $Token
+            $hits = @($log | Select-String -Pattern $errorPattern | ForEach-Object { $_.Line })
+            if (-not $hits) { $hits = @($log | Where-Object { $_.Trim() } | Select-Object -Last 15) }
+            if ($hits) {
+                Write-Host "    Log excerpt:" -ForegroundColor DarkYellow
+                foreach ($line in @($hits | Select-Object -Last $MaxLines)) {
+                    # Strip ANSI colour codes and the runner's timestamp prefix
+                    $clean = ($line -replace '\x1b\[[0-9;]*m', '') -replace '^\d{4}-\d\d-\d\dT[\d:.]+Z\s?', ''
+                    Write-Host "      $($clean.TrimEnd())"
+                }
+            }
+        } catch {
+            Write-Host "    Could not fetch logs: $_" -ForegroundColor DarkYellow
+        }
+    }
+}
+
+<#
+.SYNOPSIS
     Format a duration in seconds to human-readable string.
 .DESCRIPTION
     Converts seconds to a compact duration string (e.g., 125s -> '2m 5s').
@@ -300,4 +427,4 @@ function Format-Duration {
     return $parts -join " "
 }
 
-Export-ModuleMember -Function Get-Runs, Get-RunDetails, Get-Jobs, Cancel-Run, Dispatch-Workflow, Format-Duration, Get-StoredGitHubToken, Test-TokenScope
+Export-ModuleMember -Function Get-Runs, Get-RunDetails, Get-Jobs, Cancel-Run, Dispatch-Workflow, Format-Duration, Get-StoredGitHubToken, Test-TokenScope, Get-JobLogs, Rerun-FailedJobs, Show-RunFailure
