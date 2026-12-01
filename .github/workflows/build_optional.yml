@@ -44,6 +44,7 @@ on:
      - 'version.inc'
      - ".github/workflows/build_*.yml"
      - ".github/workflows/unit_tests*.yml"
+     - ".github/workflows/mcp_sweep.yml"
      - 'build_linux.sh'
      - 'build_win.ps1'
      - 'scripts/build_win_steps/**'
