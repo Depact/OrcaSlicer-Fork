@@ -32,10 +32,10 @@ if (-not $env:SELF_HOSTED) {
 
 # Self-hosted runner: look for a cached portable Strawberry Perl.
 $candidatePaths = @(
-    "C:\Strawberry\perl\bin",
-    "C:\tools\strawberry-perl\perl\bin",
-    "$env:PROGRAMFILES\Strawberry\perl\bin",
-    "$env:LOCALAPPDATA\Programs\Strawberry\perl\bin",
+    "C:\Strawberry\perl\bin"
+    "C:\tools\strawberry-perl\perl\bin"
+    Join-Path $env:PROGRAMFILES 'Strawberry\perl\bin'
+    Join-Path $env:LOCALAPPDATA 'Programs\Strawberry\perl\bin'
 )
 
 foreach ($path in $candidatePaths) {
