@@ -190,7 +190,8 @@ jobs:
             # Install Clang 22+ when compiler is clang (needed for deps build)
             # windows-latest ships Clang-cl 20.1.8 which is too old for MSVC STL 14.52
             # (requires Clang 22+ for Boost.Container).
-            # Chocolatey is available on GitHub-hosted Windows runners.
+            # Chocolatey's llvm package is stuck at 20.1.8, so download LLVM 23.1.6
+            # directly from GitHub releases instead.
             if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
               $llvmClangPath = "C:\Program Files\LLVM\bin\clang-cl.exe"
               $vsClangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
@@ -218,10 +219,10 @@ jobs:
               }
 
               if (-not $clangClFound) {
-                Write-Host "clang-cl not found; installing LLVM via Chocolatey..."
+                Write-Host "clang-cl not found; installing LLVM 23.1.6 from GitHub releases..."
                 $needInstall = $true
               } elseif ($clangVersion -lt 22) {
-                Write-Host "clang-cl $clangVersion is too old (< 22); installing newer LLVM via Chocolatey..."
+                Write-Host "clang-cl $clangVersion is too old (< 22); installing LLVM 23.1.6 from GitHub releases..."
                 $needInstall = $true
               } else {
                 Write-Host "clang-cl $clangVersion is sufficient (>= 22)"
@@ -229,7 +230,10 @@ jobs:
               }
 
               if ($needInstall) {
-                choco install llvm -y --force 2>&1 | Write-Host
+                $msiPath = "$env:RUNNER_TEMP\LLVM-23.1.6-win64.msi"
+                Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/LLVM-23.1.6-win64.msi" -OutFile $msiPath -UseBasicParsing
+                Start-Process msiexec.exe -ArgumentList "/i $msiPath /quiet /norestart ADDLOCAL=All" -Wait
+                Remove-Item $msiPath -Force -ErrorAction SilentlyContinue
                 if (Test-Path $llvmClangPath) {
                   echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_PATH
                   Write-Host "Added C:\Program Files\LLVM\bin to PATH"
