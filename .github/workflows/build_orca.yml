@@ -268,6 +268,7 @@ jobs:
           df -hI /
 
       - name: Build slicer mac
+        id: build_slicer
         if: runner.os == 'macOS' && !inputs.macos-combine-only
         working-directory: ${{ github.workspace }}
         # arm64 only: build the tests here; the unit_tests_macos job runs them.
@@ -624,6 +625,7 @@ jobs:
           java-version: '21'
 
       - name: Build slicer Win
+        id: build_slicer
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
         timeout-minutes: 120
@@ -909,6 +911,7 @@ jobs:
         # Tests must built at the same time as the slicer;
         # if you untangle them feel free to separate them here too
       - name: Build slicer and tests
+        id: build_slicer
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -1060,7 +1063,7 @@ jobs:
           ccache -s -v || ccache -s
 
       - name: Annotate ccache stats
-        if: ${{ always() && steps.ccache.outcome == 'success' }}
+        if: ${{ always() && steps.ccache.outcome == 'success' && steps.build_slicer.outcome == 'success' }}
         shell: bash
         run: |
           # ccache --print-stats writes "<counter>\t<value>". Match on field 1 with
