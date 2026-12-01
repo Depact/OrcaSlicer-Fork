@@ -34,8 +34,8 @@ if (-not $env:SELF_HOSTED) {
 $candidatePaths = @(
     "C:\Strawberry\perl\bin",
     "C:\tools\strawberry-perl\perl\bin",
-    "${env:PROGRAMFILES}\Strawberry\perl\bin",
-    "${env:LOCALAPPDATA}\Programs\Strawberry\perl\bin",
+    "$env:PROGRAMFILES\Strawberry\perl\bin",
+    "$env:LOCALAPPDATA\Programs\Strawberry\perl\bin",
 )
 
 foreach ($path in $candidatePaths) {
