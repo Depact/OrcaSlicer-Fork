@@ -310,3 +310,16 @@ jobs:
       flags: ${{ inputs.flags }}
       clean: ${{ inputs.clean }}
     secrets: inherit
+
+  report_runner_availability:
+    name: Report Runner Availability
+    needs: [build_deps]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report macOS runner unavailability
+        if: needs.build_deps.result == 'cancelled'
+        run: |
+          echo "::warning::macOS Build/Deps job was cancelled - GitHub-hosted macOS runner not available even after multiple attempts"
+          echo "This is a runner availability issue, not a build failure."
+
