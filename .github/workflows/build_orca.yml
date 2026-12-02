@@ -683,6 +683,7 @@ jobs:
               Remove-Item $msiPath -Force -ErrorAction SilentlyContinue
               if (Test-Path $llvmClangPath) {
                 echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_PATH
+                $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
                 Write-Host "Added C:\Program Files\LLVM\bin to PATH"
               } else {
                 Write-Warning "clang-cl not found after LLVM installation; build may fail."
