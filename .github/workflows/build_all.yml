@@ -69,18 +69,18 @@ on:
         description: 'Only build dependencies (bypasses caching)'
         type: boolean
         default: false
-      build-macos:
-        description: 'Build macOS targets (disable if macOS runners are unavailable)'
+      skip-macos:
+        description: 'Skip macOS build (disable if macOS runners are unavailable)'
         type: boolean
-        default: true
-      build-linux:
-        description: 'Build Linux targets (disable if Linux runners are unavailable)'
+        default: false
+      skip-linux:
+        description: 'Skip Linux targets (disable if Linux runners are unavailable)'
         type: boolean
-        default: true
+        default: false
       skip-flatpak:
         description: 'Skip Flatpak build (disable if Flatpak runners are unavailable)'
         type: boolean
-        default: true
+        default: false
       skip-windows:
         description: 'Skip Windows build (disable if Windows runners are unavailable)'
         type: boolean
@@ -114,8 +114,8 @@ jobs:
         run: |
           $depsOnly = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
           $depsInput = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
-          $macosInput = if ("${{ inputs.build-macos }}" -eq "true") { "macos" } else { "nomacos" }
-          $linuxInput = if ("${{ inputs.build-linux }}" -eq "true") { "linux" } else { "nolinux" }
+          $macosInput = if ("${{ inputs.skip-macos }}" -eq "true") { "nomacos" } else { "macos" }
+          $linuxInput = if ("${{ inputs.skip-linux }}" -eq "true") { "nolinux" } else { "linux" }
           $runName = "Build all ($depsInput,$macosInput,$linuxInput) ${{ github.sha }}"
           echo "run_name=$runName" >> $env:GITHUB_OUTPUT
         id: set_name
@@ -192,7 +192,7 @@ jobs:
           && '[{"arch":"","os":"orca-lnx-server"}]'
           || '[{"arch":"","os":"ubuntu-24.04"},{"arch":"aarch64","os":"ubuntu-24.04-arm"}]') }}
     # Don't run scheduled builds on forks:
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.build-linux }}
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-linux != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
       os: ${{ matrix.os }}
@@ -238,7 +238,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || '["arm64", "x86_64"]') }}
     # Don't run scheduled builds on forks:
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.build-macos }}
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-macos != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
@@ -249,7 +249,7 @@ jobs:
   build_macos_universal:
     name: Build macOS Universal
     needs: build_macos_arch
-    if: ${{ !cancelled() && needs.build_macos_arch.result == 'success' && !inputs.build-deps-only && github.event_name != 'pull_request' && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.build-macos }}
+    if: ${{ !cancelled() && needs.build_macos_arch.result == 'success' && !inputs.build-deps-only && github.event_name != 'pull_request' && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-macos != true }}
     uses: ./.github/workflows/build_orca.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
@@ -260,7 +260,7 @@ jobs:
   unit_tests_linux_x86_64:
     name: Unit tests (Linux x86_64)
     needs: build_linux
-    if: ${{ !cancelled() && success() && inputs.build-linux != 'false' }}
+    if: ${{ !cancelled() && success() && inputs.skip-linux != true }}
     uses: ./.github/workflows/unit_tests.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-lnx-server' || 'ubuntu-24.04' }}
@@ -268,7 +268,7 @@ jobs:
   unit_tests_linux_aarch64:
     name: Unit tests (Linux aarch64)
     needs: build_linux
-    if: ${{ !cancelled() && success() && !vars.SELF_HOSTED && inputs.build-linux != 'false' }}
+    if: ${{ !cancelled() && success() && !vars.SELF_HOSTED && inputs.skip-linux != true }}
     uses: ./.github/workflows/unit_tests.yml
     with:
       os: ubuntu-24.04-arm
@@ -294,7 +294,7 @@ jobs:
   unit_tests_macos_arm64:
     name: Unit tests (macOS arm64)
     needs: build_macos_arch
-    if: ${{ !cancelled() && success() && inputs.build-macos }}
+    if: ${{ !cancelled() && success() && inputs.skip-macos != true }}
     uses: ./.github/workflows/unit_tests.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
