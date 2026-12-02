@@ -73,6 +73,10 @@ on:
         description: 'Build macOS targets (disable if macOS runners are unavailable)'
         type: boolean
         default: true
+      build-linux:
+        description: 'Build Linux targets (disable if Linux runners are unavailable)'
+        type: boolean
+        default: true
 
 concurrency:
   # cancel_closed_pr_builds.yml joins this group by name, so update that file
@@ -159,7 +163,7 @@ jobs:
           && '[{"arch":"","os":"orca-lnx-server"}]'
           || '[{"arch":"","os":"ubuntu-24.04"},{"arch":"aarch64","os":"ubuntu-24.04-arm"}]') }}
     # Don't run scheduled builds on forks:
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') }}
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.build-linux != 'false' }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
       os: ${{ matrix.os }}
@@ -227,7 +231,7 @@ jobs:
   unit_tests_linux_x86_64:
     name: Unit tests (Linux x86_64)
     needs: build_linux
-    if: ${{ !cancelled() && success() }}
+    if: ${{ !cancelled() && success() && inputs.build-linux != 'false' }}
     uses: ./.github/workflows/unit_tests.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-lnx-server' || 'ubuntu-24.04' }}
@@ -235,7 +239,7 @@ jobs:
   unit_tests_linux_aarch64:
     name: Unit tests (Linux aarch64)
     needs: build_linux
-    if: ${{ !cancelled() && success() && !vars.SELF_HOSTED }}
+    if: ${{ !cancelled() && success() && !vars.SELF_HOSTED && inputs.build-linux != 'false' }}
     uses: ./.github/workflows/unit_tests.yml
     with:
       os: ubuntu-24.04-arm
