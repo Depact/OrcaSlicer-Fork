@@ -645,24 +645,33 @@ jobs:
             $clangClFound = $false
             $clangVersion = 0
 
-            # Check standalone LLVM first (takes precedence on PATH)
+            # Check both standalone LLVM and VS-installed clang-cl, use the newer one
+            $bestClangPath = $null
+            $bestClangVersion = 0
+
             if (Test-Path $llvmClangPath) {
               $output = & $llvmClangPath --version 2>$null | Select-Object -First 1
               if ($output -match '(\d+)\.') {
-                $clangVersion = [int]$matches[1]
-                $clangClFound = $true
-                Write-Host "clang-cl $clangVersion found at $llvmClangPath"
+                $v = [int]$matches[1]
+                if ($v -gt $bestClangVersion) { $bestClangVersion = $v; $bestClangPath = $llvmClangPath }
+                Write-Host "clang-cl $v found at $llvmClangPath"
               }
             }
 
-            # Fallback to VS-installed clang-cl
-            if (-not $clangClFound -and (Test-Path $vsClangClPath)) {
+            if (Test-Path $vsClangClPath) {
               $output = & $vsClangClPath --version 2>$null | Select-Object -First 1
               if ($output -match '(\d+)\.') {
-                $clangVersion = [int]$matches[1]
-                $clangClFound = $true
-                Write-Host "clang-cl $clangVersion found at $vsClangClPath"
+                $v = [int]$matches[1]
+                if ($v -gt $bestClangVersion) { $bestClangVersion = $v; $bestClangPath = $vsClangClPath }
+                Write-Host "clang-cl $v found at $vsClangClPath"
               }
+            }
+
+            if ($bestClangPath) {
+              $clangClFound = $true
+              $clangVersion = $bestClangVersion
+              $llvmClangPath = $bestClangPath  # Use the best one found
+              Write-Host "Using clang-cl $clangVersion from $bestClangPath"
             }
 
             if (-not $clangClFound) {
@@ -680,17 +689,7 @@ jobs:
               $llvmDir = "$env:RUNNER_TEMP\clang+llvm-23.1.6-x86_64-pc-windows-msvc".Replace('/', '\')
               $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
               Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
-              Write-Host "Extracting LLVM to $env:RUNNER_TEMP..."
               tar -xJf $archivePath -C $env:RUNNER_TEMP
-              Write-Host "Extraction complete. Checking directory..."
-              $extractedDir = Join-Path $env:RUNNER_TEMP "clang+llvm-23.1.6-x86_64-pc-windows-msvc"
-              if (Test-Path $extractedDir) {
-                Write-Host "Directory exists: $extractedDir"
-                Get-ChildItem $extractedDir | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Name)" }
-              } else {
-                Write-Warning "Extracted directory not found at $extractedDir"
-                Get-ChildItem $env:RUNNER_TEMP | Where-Object { $_.Name -like 'clang*' } | ForEach-Object { Write-Host "  Found: $($_.FullName)" }
-              }
               Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
               $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
               if (Test-Path $llvmClangPath) {
@@ -699,10 +698,6 @@ jobs:
                 Write-Host "Added $llvmDir\bin to PATH"
               } else {
                 Write-Warning "clang-cl not found after LLVM installation; build may fail."
-                Write-Host "Expected at: $llvmClangPath"
-                if (Test-Path (Join-Path $env:RUNNER_TEMP "clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin\clang-cl.exe")) {
-                  Write-Host "But found at forward-slash path!"
-                }
               }
             }
           }
