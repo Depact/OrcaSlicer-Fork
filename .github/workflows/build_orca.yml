@@ -677,7 +677,7 @@ jobs:
             }
 
             if ($needInstall) {
-              $llvmDir = "$env:RUNNER_TEMP\clang+llvm-23.1.6-x86_64-pc-windows-msvc"
+              $llvmDir = "$env:RUNNER_TEMP\clang+llvm-23.1.6-x86_64-pc-windows-msvc".Replace('/', '\')
               $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
               Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
               tar -xJf $archivePath -C $env:RUNNER_TEMP
