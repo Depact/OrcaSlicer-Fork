@@ -97,6 +97,27 @@ permissions:
   actions: write
 
 jobs:
+  set_run_name:
+    name: Set run name
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set run name
+        shell: pwsh
+        run: |
+          $depsOnly = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
+          $depsInput = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
+          $macosInput = if ("${{ inputs.build-macos }}" -eq "true") { "macos" } else { "nomacos" }
+          $linuxInput = if ("${{ inputs.build-linux }}" -eq "true") { "linux" } else { "nolinux" }
+          $runName = "Build all ($depsInput,$macosInput,$linuxInput) ${{ github.sha }}"
+          echo "run_name=$runName" >> $env:GITHUB_OUTPUT
+        id: set_name
+      - name: Set GitHub Actions run name
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --method PATCH \
+            --field display_name="${{ steps.set_name.outputs.run_name }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
   # build_win.bat and two of the scripts it runs ship test suites. They run
   # before the Windows builds, on a pull request only when it changes one of
   # the scripts or the suites: the suites build their own fixtures and read
