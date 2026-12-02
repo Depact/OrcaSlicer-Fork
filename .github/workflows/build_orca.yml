@@ -728,7 +728,8 @@ jobs:
           $useNinja   = $flags -contains "-x"
           $useMsvc    = $flags -contains "--msvc"
           $useMsbuild = $flags -contains "--msbuild"
-          $useCache   = if ($flags -contains "--ccache") { "ccache" } else { $null }
+          $useCache   = if ($flags -contains "--ccache") { "ccache" } elseif ($useClangCl) { "off" } else { $null }
+          # Disable ccache for clang-cl on Windows to avoid CreateProcess issues with forward-slash paths
           # Bind the switch directly: splatting a string binds it positionally and breaks
           # parameter binding on build_win.ps1.
           & "${{ github.workspace }}\build_win.ps1" -Slicer -Tests -InstallSlicer -Arch ${{ inputs.arch }} -SlicerDir $env:BUILD_DIR -DepsDir $deps -ClangCl:$useClangCl -Ninja:$useNinja -Msvc:$useMsvc -Msbuild:$useMsbuild -Cache:$useCache -Clean:$cleanBuild
