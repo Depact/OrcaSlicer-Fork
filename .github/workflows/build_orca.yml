@@ -806,7 +806,7 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.sha }}-tests-windows-${{ inputs.arch }}-${{ inputs.preset || (inputs.compiler == 'clang' && 'x64-clang' || 'x64-msvc') }}
+          name: ${{ github.sha }}-tests-windows-${{ inputs.arch }}
           overwrite: true
           path: build_tests.tar
           retention-days: 5
