@@ -125,9 +125,26 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --method PATCH \
-            --field display_name="${{ steps.set_name.outputs.run_name }}"
+          $runName = "${{ steps.set_name.outputs.run_name }}"
+          $repo = "${{ github.repository }}"
+          $runId = "${{ github.run_id }}"
+          $token = "${{ github.token }}"
+          $maxAttempts = 10
+          $delaySeconds = 3
+          for ($i = 1; $i -le $maxAttempts; $i++) {
+            try {
+              $response = gh api "repos/$repo/actions/runs/$runId" --method PATCH --field "display_name=$runName" 2>&1
+              Write-Host "Successfully set run name on attempt $i"
+              break
+            } catch {
+              if ($i -eq $maxAttempts) {
+                Write-Warning "Failed to set run name after $maxAttempts attempts"
+                throw $_
+              }
+              Write-Host "Attempt $i failed, retrying in $delaySeconds seconds..."
+              Start-Sleep -Seconds $delaySeconds
+            }
+          }
         env:
           GH_TOKEN: ${{ github.token }}
   # build_win.bat and two of the scripts it runs ship test suites. They run
