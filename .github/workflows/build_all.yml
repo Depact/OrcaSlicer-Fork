@@ -77,6 +77,14 @@ on:
         description: 'Build Linux targets (disable if Linux runners are unavailable)'
         type: boolean
         default: true
+      skip-flatpak:
+        description: 'Skip Flatpak build (disable if Flatpak runners are unavailable)'
+        type: boolean
+        default: true
+      skip-windows:
+        description: 'Skip Windows build (disable if Windows runners are unavailable)'
+        type: boolean
+        default: false
 
 concurrency:
   # cancel_closed_pr_builds.yml joins this group by name, so update that file
@@ -212,7 +220,7 @@ jobs:
       contents: write
       id-token: write
     # Don't run scheduled builds on forks:
-    if: ${{ !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.check_build_script.result) && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') }}
+    if: ${{ !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.check_build_script.result) && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-windows != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
       os: ${{ matrix.os }}
@@ -404,7 +412,7 @@ jobs:
   flatpak:
     name: Flatpak
     # Don't run scheduled builds on forks; skip entirely on self-hosted runners
-    if: ${{ !cancelled() && !vars.SELF_HOSTED && github.event_name != 'pull_request' && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') }}
+    if: ${{ !cancelled() && !vars.SELF_HOSTED && github.event_name != 'pull_request' && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-flatpak != true }}
     uses: ./.github/workflows/build_flatpak.yml
     secrets: inherit
 
