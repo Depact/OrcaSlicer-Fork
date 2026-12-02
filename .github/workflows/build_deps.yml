@@ -238,11 +238,11 @@ jobs:
               }
 
               if ($needInstall) {
-                # Use a simple path without special chars (+) to avoid CreateProcess issues
-                $llvmDir = "$env:RUNNER_TEMP\llvm-23.1.6".Replace('/', '\')
+                # Install to C:\llvm-23.1.6 to avoid RUNNER_TEMP forward-slash issues
+                $llvmDir = "C:\llvm-23.1.6"
                 $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
                 Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
-                # Extract to a temp dir, then move to simple name
+                # Extract to a temp dir, then move to clean system path
                 $tempExtractDir = "$env:RUNNER_TEMP\llvm-extract"
                 if (Test-Path $tempExtractDir) { Remove-Item $tempExtractDir -Recurse -Force }
                 New-Item -ItemType Directory -Path $tempExtractDir | Out-Null
