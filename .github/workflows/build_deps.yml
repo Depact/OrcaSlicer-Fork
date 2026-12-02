@@ -230,14 +230,16 @@ jobs:
               }
 
               if ($needInstall) {
-                $msiPath = "$env:RUNNER_TEMP\LLVM-23.1.6-win64.msi"
-                Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/LLVM-23.1.6-win64.msi" -OutFile $msiPath -UseBasicParsing
-                Start-Process msiexec.exe -ArgumentList "/i $msiPath /quiet /norestart ADDLOCAL=All" -Wait
-                Remove-Item $msiPath -Force -ErrorAction SilentlyContinue
+                $llvmDir = "$env:RUNNER_TEMP\llvm-23.1.6"
+                $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
+                Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
+                tar -xJf $archivePath -C $env:RUNNER_TEMP
+                Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
+                $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
                 if (Test-Path $llvmClangPath) {
-                  echo "PATH=C:\Program Files\LLVM\bin;$env:PATH" >> $env:GITHUB_PATH
-                  $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
-                  Write-Host "Added C:\Program Files\LLVM\bin to PATH"
+                  echo "PATH=$llvmDir\bin;$env:PATH" >> $env:GITHUB_PATH
+                  $env:PATH = "$llvmDir\bin;$env:PATH"
+                  Write-Host "Added $llvmDir\bin to PATH"
                 } else {
                   Write-Warning "clang-cl not found after LLVM installation; build may fail."
                 }
