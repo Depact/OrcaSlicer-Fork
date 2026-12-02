@@ -253,7 +253,7 @@ try {
 
     if ($SkipDeps) { Write-Step "[5/7] Skipping dependencies (-SkipDeps)" } else {
         Write-Step "[5/7] Checking dependencies..."
-        $depsBuildDir = $DepsDir; $depsCompiler = if ($ClangCl) { $clangClExe } else { $clExe }
+        $depsBuildDir = $DepsDir; $depsCompiler = if ($ClangCl) { $clangClExe.Replace('/', '\') } else { $clExe }
         Check-Dependencies -Cmake $cmake -Compiler $depsCompiler -Config $Config -DepsBuildDir $depsBuildDir -MaxJobs $MaxJobs
         if ($PackDeps) { Write-Step "[5.1/7] Packing dependencies..."; $zipPath = Pack-Dependencies -DepsBuildDir $depsBuildDir -OutputPath (Join-Path $RepoRoot "deps\OrcaSlicer_dep.zip"); Write-Host ""; Write-Host "  Dependencies packed successfully!" -ForegroundColor Green; Write-Host "  Archive: $zipPath"; return }
     }
@@ -267,7 +267,7 @@ try {
     if (-not $generator) { $generator = "Visual Studio 17 2022" }
     Write-Status "generator" $generator
 
-    $configureCompiler = if ($Msbuild) { $null } elseif ($ClangCl) { $clangClExe } else { $clExe }
+    $configureCompiler = if ($Msbuild) { $null } elseif ($ClangCl) { $clangClExe.Replace('/', '\') } else { $clExe }
     # Strip Strawberry one final time: VS env capture may have added it back
     $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike '*Strawberry\c\bin' }) -join ';'
     $result = Invoke-ConfigureAndBuild -Cmake $cmake -BuildDir $buildDir -Config $Config -Target $Target -MaxJobs $MaxJobs -Generator $generator -Compiler $configureCompiler -CMakeArgs $cmakeArgs -NoConfigure:$NoConfigure -InstallSlicer:$InstallSlicer
