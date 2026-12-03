@@ -132,9 +132,11 @@ jobs:
           $token = "${{ github.token }}"
           $maxAttempts = 10
           $delaySeconds = 3
+          $headers = @{ Authorization = "token $token"; Accept = "application/vnd.github+json"; "Content-Type" = "application/json" }
+          $body = @{ display_name = $runName } | ConvertTo-Json
           for ($i = 1; $i -le $maxAttempts; $i++) {
             try {
-              $response = gh api "repos/$repo/actions/runs/$runId" --method PATCH --json "display_name=$runName" 2>&1
+              Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/actions/runs/$runId" -Method PATCH -Headers $headers -Body $body
               Write-Host "Successfully set run name on attempt $i"
               break
             } catch {
