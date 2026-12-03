@@ -1231,7 +1231,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ env.CCACHE_ENTRY }}
+          key: ${{ env.CCACHE_LEG }}
           enableCrossOsArchive: true
 
       - name: Save compiler cache (GitHub-hosted cloud)
@@ -1240,7 +1240,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ env.CCACHE_ENTRY }}
+          key: ${{ env.CCACHE_LEG }}
           enableCrossOsArchive: true
 
       # A read-only token (fork PRs, and this fork's default) cannot delete;
