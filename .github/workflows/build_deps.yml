@@ -285,6 +285,14 @@ jobs:
             & "${{ github.workspace }}\build_win.ps1" -Deps -Arch ${{ inputs.arch }} -DepsDir $deps -ClangCl:$useClangCl -Ninja:$useNinja -Msvc:$useMsvc -Msbuild:$useMsbuild -Cache off
         shell: powershell
 
+      # Save Windows deps to GitHub Actions cache so subsequent runs can restore it
+      - name: Save Windows deps cache
+        if: runner.os == 'Windows'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/${{ inputs.cache-path }}
+          key: ${{ inputs.cache-key }}
+
       - name: Build on Mac ${{ inputs.arch }}
         if: runner.os == 'macOS'
         working-directory: ${{ github.workspace }}
