@@ -134,7 +134,7 @@ jobs:
           $delaySeconds = 3
           for ($i = 1; $i -le $maxAttempts; $i++) {
             try {
-              $response = gh api "repos/$repo/actions/runs/$runId" --method PATCH --field "display_name=$runName" 2>&1
+              $response = gh api "repos/$repo/actions/runs/$runId" --method PATCH --json "display_name=$runName" 2>&1
               Write-Host "Successfully set run name on attempt $i"
               break
             } catch {
