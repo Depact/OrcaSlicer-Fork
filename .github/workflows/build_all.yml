@@ -124,6 +124,7 @@ jobs:
       - name: Set GitHub Actions run name
         if: github.event_name != 'pull_request'
         continue-on-error: true
+        shell: pwsh
         run: |
           $runName = "${{ steps.set_name.outputs.run_name }}"
           $repo = "${{ github.repository }}"
