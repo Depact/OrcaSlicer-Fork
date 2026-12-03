@@ -107,49 +107,6 @@ permissions:
   actions: write
 
 jobs:
-  set_run_name:
-    name: Set run name
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set run name
-        shell: pwsh
-        run: |
-          $depsOnly = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
-          $depsInput = if ("${{ inputs.build-deps-only }}" -eq "true") { "deps-only" } else { "full" }
-          $macosInput = if ("${{ inputs.skip-macos }}" -eq "true") { "nomacos" } else { "macos" }
-          $linuxInput = if ("${{ inputs.skip-linux }}" -eq "true") { "nolinux" } else { "linux" }
-          $runName = "Build all ($depsInput,$macosInput,$linuxInput) ${{ github.sha }}"
-          echo "run_name=$runName" >> $env:GITHUB_OUTPUT
-        id: set_name
-      - name: Set GitHub Actions run name
-        if: github.event_name != 'pull_request'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $runName = "${{ steps.set_name.outputs.run_name }}"
-          $repo = "${{ github.repository }}"
-          $runId = "${{ github.run_id }}"
-          $token = "${{ github.token }}"
-          $maxAttempts = 10
-          $delaySeconds = 3
-          $headers = @{ Authorization = "token $token"; Accept = "application/vnd.github+json"; "Content-Type" = "application/json" }
-          $body = @{ display_name = $runName } | ConvertTo-Json
-          for ($i = 1; $i -le $maxAttempts; $i++) {
-            try {
-              Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/actions/runs/$runId" -Method PATCH -Headers $headers -Body $body
-              Write-Host "Successfully set run name on attempt $i"
-              break
-            } catch {
-              if ($i -eq $maxAttempts) {
-                Write-Warning "Failed to set run name after $maxAttempts attempts"
-                throw $_
-              }
-              Write-Host "Attempt $i failed, retrying in $delaySeconds seconds..."
-              Start-Sleep -Seconds $delaySeconds
-            }
-          }
-        env:
-          GH_TOKEN: ${{ github.token }}
   # build_win.bat and two of the scripts it runs ship test suites. They run
   # before the Windows builds, on a pull request only when it changes one of
   # the scripts or the suites: the suites build their own fixtures and read
