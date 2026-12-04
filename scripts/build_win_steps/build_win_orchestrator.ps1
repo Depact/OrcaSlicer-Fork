@@ -101,7 +101,13 @@ function Invoke-BuildStep {
         $process.WaitForExit($timeoutMs) | Out-Null
 
         # Wait for the reader tasks to finish draining remaining output.
-        [System.Threading.Tasks.Task]::WaitAll(@($stdoutTask, $stderrTask), $timeoutMs) | Out-Null
+        # WaitAll throws AggregateException if any task faulted; ignore that
+        # because the process exit code is what matters.
+        try {
+            [System.Threading.Tasks.Task]::WaitAll(@($stdoutTask, $stderrTask), $timeoutMs) | Out-Null
+        } catch {
+            # Task faulted; we still have the process exit code below.
+        }
 
         $attemptException = $null
         if (-not $process.HasExited) {
