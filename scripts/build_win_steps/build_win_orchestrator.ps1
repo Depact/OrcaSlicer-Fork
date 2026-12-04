@@ -32,7 +32,7 @@ function Invoke-BuildStep {
         [string]$LogPath,
         [string[]]$Command,
         [string[]]$Arguments,
-        [int]$TimeoutMinutes = 30,
+        [int]$TimeoutMinutes = 120,
         [int]$MaxRetries = 2
     )
 
