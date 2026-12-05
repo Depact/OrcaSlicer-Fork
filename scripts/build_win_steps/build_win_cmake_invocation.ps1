@@ -88,7 +88,7 @@ function Invoke-BuildTarget {
     $ts = Get-TimeStamp
     Write-Host "[$ts] >>> $Cmake`n$(Format-CommandLine $buildArgs)"
     Invoke-BuildStep -Label "Build" -LogPath (New-BuildLogPath "build") `
-                     -Command $Cmake -Arguments $buildArgs
+                     -Command $Cmake -Arguments $buildArgs -TimeoutMinutes 150
     return (Get-Date) - $started
 }
 

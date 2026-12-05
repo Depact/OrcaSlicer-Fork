@@ -628,7 +628,7 @@ jobs:
         id: build_slicer_win
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
-        timeout-minutes: 120
+        timeout-minutes: 180
         # Strawberry Perl backs OpenSSL's Configure, and Git's cygwin perl would
         # otherwise win on PATH. Hosted images preinstall it; the self-hosted
         # runner gets a cached portable copy.
@@ -686,22 +686,18 @@ jobs:
             }
 
             if ($needInstall) {
-              # Install to C:\llvm-23.1.6 to avoid RUNNER_TEMP forward-slash issues
+              # Install to C:\llvm-23.1.6 to avoid RUNNER_TEMP forward-slash issues.
+              # Extract straight there: extracting under RUNNER_TEMP on D: first made
+              # the final step a 4 GB cross-volume copy to C:, which dominated the
+              # install time.
               $llvmDir = "C:\llvm-23.1.6"
               $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
               Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
-              # Extract to a temp dir, then move to clean system path
-              $tempExtractDir = "$env:RUNNER_TEMP\llvm-extract"
-              if (Test-Path $tempExtractDir) { Remove-Item $tempExtractDir -Recurse -Force }
-              New-Item -ItemType Directory -Path $tempExtractDir | Out-Null
-              tar -xJf $archivePath -C $tempExtractDir
-              # The tarball extracts to clang+llvm-23.1.6-x86_64-pc-windows-msvc/
-              $extractedDir = Join-Path $tempExtractDir "clang+llvm-23.1.6-x86_64-pc-windows-msvc"
-              if (Test-Path $extractedDir) {
-                if (Test-Path $llvmDir) { Remove-Item $llvmDir -Recurse -Force }
-                Move-Item $extractedDir $llvmDir
-              }
-              Remove-Item $tempExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+              if (Test-Path $llvmDir) { Remove-Item $llvmDir -Recurse -Force }
+              New-Item -ItemType Directory -Path $llvmDir | Out-Null
+              # The tarball has a single clang+llvm-... root; strip it so bin\ sits
+              # directly under $llvmDir.
+              tar -xJf $archivePath -C $llvmDir --strip-components=1
               Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
               $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
               if (Test-Path $llvmClangPath) {
