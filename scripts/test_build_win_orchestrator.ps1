@@ -56,6 +56,24 @@ foreach ($expected in @('ARG[Ninja Multi-Config]', 'ARG[-DCMAKE_C_COMPILER=C:\Pr
 }
 Remove-Item $child, $logPath -Force -ErrorAction SilentlyContinue
 
+Write-Host 'success path'
+$okChild = Join-Path $env:TEMP ("orca-buildstep-ok-{0}.ps1" -f [guid]::NewGuid())
+$okLog = Join-Path $env:TEMP ("orca-buildstep-ok-{0}.log" -f [guid]::NewGuid())
+Set-Content -LiteralPath $okChild -Encoding ascii -Value @'
+Write-Output 'configure done'
+exit 0
+'@
+try {
+    Invoke-BuildStep -Label 'ok' -LogPath $okLog -Command 'powershell.exe' `
+        -Arguments @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $okChild) `
+        -MaxRetries 0
+} catch {
+    $failures.Add("a zero exit must not throw: $_")
+}
+$okLogged = if (Test-Path $okLog) { @(Get-Content -LiteralPath $okLog) } else { @() }
+if (-not ($okLogged -match [regex]::Escape('configure done'))) { $failures.Add('the success log is missing its output line') }
+Remove-Item $okChild, $okLog -Force -ErrorAction SilentlyContinue
+
 if ($failures.Count -gt 0) {
     Write-Host ''
     foreach ($f in $failures) { Write-Host "FAIL: $f" -ForegroundColor Red }

@@ -155,6 +155,13 @@ function Invoke-BuildStep {
         if ($logWriter) { $logWriter.Dispose() }
     }
 
+    # A zero exit left the retry loop through its success break, so this is the
+    # only path that may throw. The loop never distinguished success before the
+    # reader worked, because no step ever got past it.
+    if (-not $exceptionCaught -and $exitCode -eq 0) {
+        return
+    }
+
     $reason = if ($exceptionCaught) { $exceptionCaught.Exception.Message } else { "exit $exitCode" }
     Write-Host "--- $Label failed after $retryCount retries ($reason) ---" -ForegroundColor Red
     Show-StepLogTail -LogPath $LogPath
