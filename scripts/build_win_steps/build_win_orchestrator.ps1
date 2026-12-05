@@ -26,6 +26,13 @@ function Show-StepLogTail {
     Get-Content $LogPath | Select-Object -Last 30 | ForEach-Object { Write-Host $_ -ForegroundColor DarkGray }
 }
 
+function New-BuildLogPath {
+    param([string]$Name)
+    $logDir = Join-Path $env:TEMP "orca-build-logs"
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    return (Join-Path $logDir ("{0}-{1}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"), $Name))
+}
+
 function Invoke-BuildStep {
     param(
         [string]$Label,
