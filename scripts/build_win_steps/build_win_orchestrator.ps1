@@ -15,6 +15,19 @@ function Format-StepOutputLine {
     return $raw
 }
 
+# ProcessStartInfo takes one command-line string, so an argument holding a
+# space has to be quoted here or the child sees several arguments. Backslashes
+# before a quote, and a trailing run before the closing quote, are doubled so
+# the Windows command-line parser keeps them.
+function ConvertTo-ProcessArgument {
+    param([string]$Argument)
+
+    if ($Argument -notmatch '[\s"]') { return $Argument }
+    $escaped = [regex]::Replace($Argument, '(\\*)"', '$1$1\"')
+    $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
+    return '"' + $escaped + '"'
+}
+
 function Show-StepLogTail {
     param([string]$LogPath)
 
@@ -60,7 +73,9 @@ function Invoke-BuildStep {
         while ($true) {
             $processStartInfo = New-Object System.Diagnostics.ProcessStartInfo
             $processStartInfo.FileName = $Command
-            if ($Arguments) { $processStartInfo.Arguments = $Arguments -join ' ' }
+            if ($Arguments) {
+                $processStartInfo.Arguments = ($Arguments | ForEach-Object { ConvertTo-ProcessArgument $_ }) -join ' '
+            }
             $processStartInfo.UseShellExecute = $false
             $processStartInfo.RedirectStandardOutput = $true
             $processStartInfo.RedirectStandardError = $true
@@ -70,49 +85,51 @@ function Invoke-BuildStep {
             $process.StartInfo = $processStartInfo
             $process.Start() | Out-Null
 
+            # Task.Factory.StartNew runs a script block without a runspace in
+            # Windows PowerShell, so it faulted and never read the pipes: the
+            # logs were empty and a full pipe could block the child. These are
+            # plain .NET async reads, drained in this thread, so both pipes keep
+            # moving while each line is still streamed and logged.
             $stdoutReader = $process.StandardOutput
             $stderrReader = $process.StandardError
-            $stdoutTask = [System.Threading.Tasks.Task]::Factory.StartNew({
-                while ($null -ne ($line = $stdoutReader.ReadLine())) {
-                    $raw = Format-StepOutputLine -Text $line -LastLine ([ref]$lastLine)
-                    if (-not $raw) { return }
-                    if ($raw -match '(?i)(error:|fatal:|FAILED:|^error\s|^fatal\s|^\s*error\s)') {
-                        Write-Host $raw -ForegroundColor Red
-                    } else {
-                        Write-Host $raw -ForegroundColor DarkGray
-                    }
-                    if ($logWriter) { $logWriter.WriteLine($raw) }
-                }
-            })
-            $stderrTask = [System.Threading.Tasks.Task]::Factory.StartNew({
-                while ($null -ne ($line = $stderrReader.ReadLine())) {
-                    $raw = Format-StepOutputLine -Text $line -LastLine ([ref]$lastLine)
-                    if (-not $raw) { return }
-                    if ($raw -match '(?i)(error:|fatal:|FAILED:|^error\s|^fatal\s|^\s*error\s)') {
-                        Write-Host $raw -ForegroundColor Red
-                    } else {
-                        Write-Host $raw -ForegroundColor DarkGray
-                    }
-                    if ($logWriter) { $logWriter.WriteLine($raw) }
-                }
-            })
-
-            $process.WaitForExit($timeoutMs) | Out-Null
-
-            try {
-                [System.Threading.Tasks.Task]::WaitAll(@($stdoutTask, $stderrTask), $timeoutMs) | Out-Null
-            } catch {
-            }
-
+            $stdoutTask = $stdoutReader.ReadLineAsync()
+            $stderrTask = $stderrReader.ReadLineAsync()
+            $deadline = [DateTime]::UtcNow.AddMilliseconds($timeoutMs)
             $attemptException = $null
-            if (-not $process.HasExited) {
-                try { $process.Kill() } catch {}
-                $process.WaitForExit() | Out-Null
-                $exitCode = -1
-                $attemptException = "timeout after $TimeoutMinutes minutes"
-            } else {
-                $exitCode = $process.ExitCode
+
+            while ($stdoutTask -or $stderrTask) {
+                $pending = @()
+                if ($stdoutTask) { $pending += $stdoutTask }
+                if ($stderrTask) { $pending += $stderrTask }
+                $remaining = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+                $index = [System.Threading.Tasks.Task]::WaitAny([System.Threading.Tasks.Task[]]$pending, $remaining)
+                if ($index -lt 0) {
+                    $attemptException = "timeout after $TimeoutMinutes minutes"
+                    try { $process.Kill() } catch {}
+                    break
+                }
+                $completed = $pending[$index]
+                $line = $completed.Result
+                if ($null -eq $line) {
+                    if ([object]::ReferenceEquals($completed, $stdoutTask)) { $stdoutTask = $null }
+                    else { $stderrTask = $null }
+                    continue
+                }
+                $raw = Format-StepOutputLine -Text $line -LastLine ([ref]$lastLine)
+                if ($raw) {
+                    if ($raw -match '(?i)(error:|fatal:|FAILED:|^error\s|^fatal\s|^\s*error\s)') {
+                        Write-Host $raw -ForegroundColor Red
+                    } else {
+                        Write-Host $raw -ForegroundColor DarkGray
+                    }
+                    if ($logWriter) { $logWriter.WriteLine($raw) }
+                }
+                if ([object]::ReferenceEquals($completed, $stdoutTask)) { $stdoutTask = $stdoutReader.ReadLineAsync() }
+                else { $stderrTask = $stderrReader.ReadLineAsync() }
             }
+
+            $process.WaitForExit() | Out-Null
+            $exitCode = if ($attemptException) { -1 } else { $process.ExitCode }
 
             $process.Dispose()
 

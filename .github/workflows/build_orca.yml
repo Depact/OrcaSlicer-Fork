@@ -1231,7 +1231,10 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ env.CCACHE_LEG }}
+          # Must be CCACHE_ENTRY: the restore keys are ccache-<leg>-..., so an
+          # entry saved under the bare leg is never found, and a static key
+          # cannot be saved twice.
+          key: ${{ env.CCACHE_ENTRY }}
           enableCrossOsArchive: true
 
       - name: Save compiler cache (GitHub-hosted cloud)
@@ -1240,7 +1243,10 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ccache
-          key: ${{ env.CCACHE_LEG }}
+          # Must be CCACHE_ENTRY: the restore keys are ccache-<leg>-..., so an
+          # entry saved under the bare leg is never found, and a static key
+          # cannot be saved twice.
+          key: ${{ env.CCACHE_ENTRY }}
           enableCrossOsArchive: true
 
       # A read-only token (fork PRs, and this fork's default) cannot delete;

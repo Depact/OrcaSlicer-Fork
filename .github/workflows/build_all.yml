@@ -21,6 +21,8 @@ on:
      - 'build_win.bat'
      - 'build_win.ps1'
      - 'scripts/test_build_win.ps1'
+     - 'scripts/build_win_steps/**'
+     - 'scripts/test_build_win_orchestrator.ps1'
      - 'scripts/check_exception_throw_info.ps1'
      - 'scripts/test_check_exception_throw_info.ps1'
      - 'build_release_macos.sh'
@@ -51,6 +53,8 @@ on:
      - 'build_win.bat'
      - 'build_win.ps1'
      - 'scripts/test_build_win.ps1'
+     - 'scripts/build_win_steps/**'
+     - 'scripts/test_build_win_orchestrator.ps1'
      - 'scripts/check_exception_throw_info.ps1'
      - 'scripts/test_check_exception_throw_info.ps1'
      - 'build_release_macos.sh'
@@ -128,9 +132,10 @@ jobs:
       - name: Look for changed files
         id: changes
         run: |
-          if git diff --quiet HEAD^1 HEAD -- build_win.bat .github/workflows/build_all.yml \
-              scripts/check_exception_throw_info.ps1 scripts/prune_cached_presets.ps1 \
-              scripts/test_build_win.ps1 scripts/test_check_exception_throw_info.ps1 scripts/test_prune_cached_presets.ps1; then
+          if git diff --quiet HEAD^1 HEAD -- build_win.bat build_win.ps1 .github/workflows/build_all.yml \
+              scripts/build_win_steps scripts/check_exception_throw_info.ps1 scripts/prune_cached_presets.ps1 \
+              scripts/test_build_win.ps1 scripts/test_build_win_orchestrator.ps1 \
+              scripts/test_check_exception_throw_info.ps1 scripts/test_prune_cached_presets.ps1; then
             echo "No build script changes."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -153,6 +158,10 @@ jobs:
       - name: Run the build script test suite
         shell: powershell
         run: .\scripts\test_build_win.ps1
+
+      - name: Run the native process helper tests
+        shell: powershell
+        run: .\scripts\test_build_win_orchestrator.ps1
 
       - name: Run the exception throw info check tests
         shell: powershell
