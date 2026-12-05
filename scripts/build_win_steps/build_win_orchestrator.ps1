@@ -16,9 +16,9 @@ function Format-StepOutputLine {
 }
 
 # ProcessStartInfo takes one command-line string, so an argument holding a
-# space has to be quoted here or the child sees several arguments. Backslashes
-# before a quote, and a trailing run before the closing quote, are doubled so
-# the Windows command-line parser keeps them.
+# space has to be quoted here or the child sees several arguments. A run of
+# backslashes before a quote becomes 2n+1 and the quote is escaped; a trailing
+# run before the closing quote is doubled.
 function ConvertTo-ProcessArgument {
     param([string]$Argument)
 
@@ -47,7 +47,7 @@ function Invoke-BuildStep {
     param(
         [string]$Label,
         [string]$LogPath,
-        [string[]]$Command,
+        [string]$Command,
         [string[]]$Arguments,
         [int]$TimeoutMinutes = 120,
         [int]$MaxRetries = 2
@@ -128,7 +128,15 @@ function Invoke-BuildStep {
                 else { $stderrTask = $stderrReader.ReadLineAsync() }
             }
 
-            $process.WaitForExit() | Out-Null
+            # A child that closes its pipes but keeps running would otherwise
+            # hang here; keep the deadline until it actually exits.
+            if ($attemptException) {
+                $process.WaitForExit() | Out-Null
+            } elseif (-not $process.WaitForExit([int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds))) {
+                $attemptException = "timeout after $TimeoutMinutes minutes"
+                try { $process.Kill() } catch {}
+                $process.WaitForExit() | Out-Null
+            }
             $exitCode = if ($attemptException) { -1 } else { $process.ExitCode }
 
             $process.Dispose()
@@ -155,17 +163,19 @@ function Invoke-BuildStep {
         if ($logWriter) { $logWriter.Dispose() }
     }
 
-    # A zero exit left the retry loop through its success break, so this is the
-    # only path that may throw. The loop never distinguished success before the
-    # reader worked, because no step ever got past it.
+    # A zero exit left the retry loop through its success break, so return
+    # before the failure path. The reader bug meant no step ever reached that
+    # break, which is why the fall-through went unnoticed.
     if (-not $exceptionCaught -and $exitCode -eq 0) {
         return
     }
 
+    $attempts = $retryCount
+    $attemptWord = if ($attempts -eq 1) { 'attempt' } else { 'attempts' }
     $reason = if ($exceptionCaught) { $exceptionCaught.Exception.Message } else { "exit $exitCode" }
-    Write-Host "--- $Label failed after $retryCount retries ($reason) ---" -ForegroundColor Red
+    Write-Host "--- $Label failed after $attempts $attemptWord ($reason) ---" -ForegroundColor Red
     Show-StepLogTail -LogPath $LogPath
-    throw "$Label failed after $retryCount retries ($reason)"
+    throw "$Label failed after $attempts $attemptWord ($reason)"
 }
 
 function Stop-ResourceMonitor {

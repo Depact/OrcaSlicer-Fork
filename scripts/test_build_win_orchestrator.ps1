@@ -3,11 +3,13 @@
     Tests the native process helper that build_win.ps1 runs CMake and Ninja through.
 
 .DESCRIPTION
-    Two regressions are covered. An argument containing a space must reach the
-    child as one argument, or CMake reads C:\Program as the compiler. A blank
-    first output line must not stop the reader; the reader used
+    Three regressions are covered. An argument containing a space must reach
+    the child as one argument, or CMake reads C:\Program as the compiler. A
+    blank first output line must not stop the reader; the reader used
     Task.Factory.StartNew, which faults in Windows PowerShell for lack of a
     runspace, so the log stayed empty and a full pipe could block the child.
+    A step that exits 0 must return instead of falling through to the failure
+    path.
 #>
 [CmdletBinding()]
 param()
@@ -30,12 +32,14 @@ Assert-Equal '"Ninja Multi-Config"' (ConvertTo-ProcessArgument 'Ninja Multi-Conf
 Assert-Equal '"-DCMAKE_C_COMPILER=C:\Program Files\LLVM\bin\clang-cl.exe"' (ConvertTo-ProcessArgument '-DCMAKE_C_COMPILER=C:\Program Files\LLVM\bin\clang-cl.exe') 'a compiler path with spaces stays one argument'
 Assert-Equal '"a\"b"' (ConvertTo-ProcessArgument 'a"b') 'an embedded quote is escaped'
 Assert-Equal '"C:\Program Files\\"' (ConvertTo-ProcessArgument 'C:\Program Files\') 'a trailing backslash is doubled inside the quotes'
+Assert-Equal '"a\\\"b"' (ConvertTo-ProcessArgument 'a\"b') 'a backslash before a quote is doubled and the quote escaped'
 
 Write-Host 'streaming and exit code'
 $child = Join-Path $env:TEMP ("orca-buildstep-child-{0}.ps1" -f [guid]::NewGuid())
 $logPath = Join-Path $env:TEMP ("orca-buildstep-{0}.log" -f [guid]::NewGuid())
 Set-Content -LiteralPath $child -Encoding ascii -Value @'
 Write-Output ''
+[Console]::Error.WriteLine('STDERR-LINE')
 foreach ($a in $args) { Write-Output ('ARG[' + $a + ']') }
 exit 1
 '@
@@ -54,6 +58,7 @@ if ($logged.Count -eq 0) { $failures.Add('the blank first line must not stop the
 foreach ($expected in @('ARG[Ninja Multi-Config]', 'ARG[-DCMAKE_C_COMPILER=C:\Program Files\LLVM\bin\clang-cl.exe]')) {
     if (-not ($logged -match [regex]::Escape($expected))) { $failures.Add("the log is missing: $expected") }
 }
+if (-not ($logged -match 'STDERR-LINE')) { $failures.Add('the log is missing stderr; the error pipe may still block the child') }
 Remove-Item $child, $logPath -Force -ErrorAction SilentlyContinue
 
 Write-Host 'success path'

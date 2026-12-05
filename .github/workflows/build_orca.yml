@@ -189,6 +189,10 @@ jobs:
           # Hash the includes the compiler reports instead of preprocessing
           # every miss before compiling it.
           echo "CCACHE_DEPEND=1" >> "$GITHUB_ENV"
+          # The action's max-size only configures the cache directory it
+          # created, which is replaced above; set the limit on the restored
+          # one too.
+          echo "CCACHE_MAXSIZE=3G" >> "$GITHUB_ENV"
           # The restored directory carries the previous run's counters.
           ccache -z
 
@@ -628,6 +632,8 @@ jobs:
         id: build_slicer_win
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
+        # 180 leaves room for the LLVM install and configure around the
+        # orchestrator's 150-minute build cap.
         timeout-minutes: 180
         # Strawberry Perl backs OpenSSL's Configure, and Git's cygwin perl would
         # otherwise win on PATH. Hosted images preinstall it; the self-hosted
@@ -697,7 +703,7 @@ jobs:
               New-Item -ItemType Directory -Path $llvmDir | Out-Null
               # The tarball has a single clang+llvm-... root; strip it so bin\ sits
               # directly under $llvmDir.
-              tar -xJf $archivePath -C $llvmDir --strip-components=1
+              tar -xJf "$archivePath" -C "$llvmDir" --strip-components=1
               Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
               $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
               if (Test-Path $llvmClangPath) {
@@ -725,8 +731,8 @@ jobs:
           $useMsvc    = $flags -contains "--msvc"
           $useMsbuild = $flags -contains "--msbuild"
           $useCache   = if ($flags -contains "--ccache") { "ccache" } elseif ($useClangCl) { "ccache" } else { $null }
-          # Disable ccache for clang-cl on Windows to avoid CreateProcess issues with forward-slash paths
-          # Cache restore may set CMAKE_C_COMPILER_LAUNCHER - explicitly unset it
+          # The restore step exports CMAKE_*_COMPILER_LAUNCHER=ccache. Clear it
+          # so build_win.ps1's absolute ccache path is the one CMake uses.
           if ($useClangCl) {
             $env:CMAKE_C_COMPILER_LAUNCHER = ""
             $env:CMAKE_CXX_COMPILER_LAUNCHER = ""
@@ -1223,7 +1229,7 @@ jobs:
 
       - name: Save compiler cache (self-hosted local)
         id: ccache_save_local
-        if: ${{ vars.SELF_HOSTED && steps.ccache_restore_local.outcome == 'success' && steps.ccache_size.outputs.ok == 'true' && github.event_name != 'pull_request' }}
+        if: ${{ always() && vars.SELF_HOSTED && steps.ccache_restore_local.outcome == 'success' && steps.ccache_size.outputs.ok == 'true' && github.event_name != 'pull_request' }}
         uses: actions/cache/save@v6
         with:
           path: ${{ github.workspace }}/.ccache

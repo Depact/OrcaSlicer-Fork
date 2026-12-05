@@ -48,6 +48,7 @@ on:
      - 'build_linux.sh'
      - 'build_win.ps1'
      - 'scripts/build_win_steps/**'
+     - 'scripts/test_build_win_orchestrator.ps1'
      - 'scripts/check_exception_throw_info.ps1'
      - 'scripts/test_check_exception_throw_info.ps1'
      - 'build_release_macos.sh'

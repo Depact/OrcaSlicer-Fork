@@ -249,7 +249,7 @@ jobs:
                 New-Item -ItemType Directory -Path $llvmDir | Out-Null
                 # The tarball has a single clang+llvm-... root; strip it so bin\ sits
                 # directly under $llvmDir.
-                tar -xJf $archivePath -C $llvmDir --strip-components=1
+                tar -xJf "$archivePath" -C "$llvmDir" --strip-components=1
                 Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
                 $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
                 if (Test-Path $llvmClangPath) {

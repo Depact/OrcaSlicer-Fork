@@ -87,8 +87,10 @@ function Invoke-BuildTarget {
 
     $ts = Get-TimeStamp
     Write-Host "[$ts] >>> $Cmake`n$(Format-CommandLine $buildArgs)"
+    # One attempt: a 150-minute timeout plus a retry would outlast the
+    # workflow's 180-minute step, so fail here with the log tail instead.
     Invoke-BuildStep -Label "Build" -LogPath (New-BuildLogPath "build") `
-                     -Command $Cmake -Arguments $buildArgs -TimeoutMinutes 150
+                     -Command $Cmake -Arguments $buildArgs -TimeoutMinutes 150 -MaxRetries 0
     return (Get-Date) - $started
 }
 
