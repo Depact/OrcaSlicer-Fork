@@ -128,6 +128,7 @@ OPTIONS
 
   -Cache <name>
       Enable ccache or sccache. (default: auto - enabled if ccache found in PATH)
+      Needs -Ninja with -ClangCl or -Msvc.
 
   -DepsDir <path>
       Override dependency build directory. (default: deps/build or deps/build-arm64)
@@ -224,7 +225,11 @@ if (-not $Cache -or $Cache -eq "") {
 }
 
 if ($Cache -and $Cache -ne "off") {
-    if (-not $Ninja -or -not $ClangCl) { throw "-Cache needs -ClangCl and -Ninja." }
+    # ccache handles MSVC too, but the Visual Studio generator ignores
+    # CMAKE_*_COMPILER_LAUNCHER; only Ninja can route cl.exe through it.
+    if (-not $Ninja -or (-not $ClangCl -and -not $Msvc)) {
+        throw "-Cache needs -Ninja and a supported compiler (-ClangCl or -Msvc)."
+    }
     $ccacheDir = if ($env:CCACHE_DIR) { $env:CCACHE_DIR } else { Join-Path $env:USERPROFILE ".ccache" }
     if (-not (Test-Path $ccacheDir)) { New-Item -ItemType Directory -Force -Path $ccacheDir | Out-Null }
     $env:CCACHE_DIR = $ccacheDir

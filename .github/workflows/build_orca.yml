@@ -739,7 +739,7 @@ jobs:
           # Use flags from matrix if provided, otherwise fall back to compiler-based logic
           $flags = @("${{ inputs.flags }}" -split '\s+' | Where-Object { $_ })
           if (-not $flags) {
-            $flags = if ("${{ inputs.compiler }}" -eq "clang") { "-l", "-x" } else { "--msvc", "--msbuild" }
+            $flags = if ("${{ inputs.compiler }}" -eq "clang") { "-l", "-x" } else { "--msvc", "-x" }
           }
           # The self-hosted workspace keeps the previous run's build tree, so a
           # leg that does not clean is incremental and reports a fraction of its
@@ -749,7 +749,9 @@ jobs:
           $useNinja   = $flags -contains "-x"
           $useMsvc    = $flags -contains "--msvc"
           $useMsbuild = $flags -contains "--msbuild"
-          $useCache   = if ($flags -contains "--ccache") { "ccache" } elseif ($useClangCl) { "ccache" } else { $null }
+          # The Visual Studio generator ignores CMAKE_*_COMPILER_LAUNCHER, so
+          # MSVC has to build with Ninja to get cache hits.
+          $useCache   = if ($flags -contains "--ccache" -or $useClangCl -or ($useMsvc -and $useNinja)) { "ccache" } else { "off" }
           # The restore step exports CMAKE_*_COMPILER_LAUNCHER=ccache. Clear it
           # so build_win.ps1's absolute ccache path is the one CMake uses.
           if ($useClangCl) {
