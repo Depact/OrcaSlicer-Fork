@@ -6,13 +6,10 @@ function Format-StepOutputLine {
     param([string]$Text, [ref]$LastLine)
 
     if (-not $Text.Trim()) { return }
-    # Merging native stderr with 2>&1 surfaces bare type names where the
-    # record carries no message; they split the real error text.
     if ($Text.Trim() -match '^System\.Management\.Automation\.\w+Exception$') { return }
     $span = if ($global:BuildStarted) { (Get-Date) - $global:BuildStarted } else { [TimeSpan]::Zero }
     $ts = "[{0}:{1:00}:{2:00}]" -f [math]::Floor($span.TotalHours), ([math]::Floor($span.TotalMinutes) % 60), [math]::Round($span.Seconds)
     $raw = "$ts $Text"
-    # CMake sometimes prints the same message twice.
     if ($raw -eq $LastLine.Value) { return }
     $LastLine.Value = $raw
     return $raw
@@ -47,17 +44,12 @@ function Invoke-BuildStep {
     $exceptionCaught = $null
     $exitCode = $null
 
-    # Stream the log line by line instead of buffering it for the whole step: a
-    # 30 minute build killed with Ctrl+C must still leave the log of what ran.
     $logWriter = $null
     if ($LogPath) {
         $logWriter = New-Object System.IO.StreamWriter($LogPath, $false, (New-Object System.Text.UTF8Encoding($false)))
         $logWriter.AutoFlush = $true
     }
 
-    # Native tools report progress and errors on stderr. With 'Stop' the first
-    # such line becomes a terminating error that hides the real failure, so the
-    # preference is relaxed for the duration of the call.
     $ErrorActionPreference = "Continue"
 
     $timeoutMs = $TimeoutMinutes * 60 * 1000
@@ -78,7 +70,6 @@ function Invoke-BuildStep {
             $process.StartInfo = $processStartInfo
             $process.Start() | Out-Null
 
-            # Read stdout and stderr concurrently so neither pipe blocks the other.
             $stdoutReader = $process.StandardOutput
             $stderrReader = $process.StandardError
             $stdoutTask = [System.Threading.Tasks.Task]::Factory.StartNew({
@@ -108,20 +99,16 @@ function Invoke-BuildStep {
 
             $process.WaitForExit($timeoutMs) | Out-Null
 
-            # Wait for the reader tasks to finish draining remaining output.
-            # WaitAll throws AggregateException if any task faulted; ignore that
-            # because the process exit code is what matters.
             try {
                 [System.Threading.Tasks.Task]::WaitAll(@($stdoutTask, $stderrTask), $timeoutMs) | Out-Null
             } catch {
-                # Task faulted; we still have the process exit code below.
             }
 
             $attemptException = $null
             if (-not $process.HasExited) {
-                # Process is still running after timeout: kill it and give up.
                 try { $process.Kill() } catch {}
-                $exitCode = -1  # timeout sentinel
+                $process.WaitForExit() | Out-Null
+                $exitCode = -1
                 $attemptException = "timeout after $TimeoutMinutes minutes"
             } else {
                 $exitCode = $process.ExitCode
@@ -130,12 +117,12 @@ function Invoke-BuildStep {
             $process.Dispose()
 
             if (-not $attemptException -and $exitCode -eq 0) {
-                break  # success
+                break
             }
 
             $retryCount++
             if ($retryCount -gt $MaxRetries) {
-                break  # exhausted retries
+                break
             }
 
             $reason = if ($attemptException) { $attemptException } else { "exit $exitCode" }
@@ -151,8 +138,6 @@ function Invoke-BuildStep {
         if ($logWriter) { $logWriter.Dispose() }
     }
 
-    # The tail must go through Write-Host: callers capture this function's output,
-    # so anything written to the success stream is discarded when the throw unwinds.
     $reason = if ($exceptionCaught) { $exceptionCaught.Exception.Message } else { "exit $exitCode" }
     Write-Host "--- $Label failed after $retryCount retries ($reason) ---" -ForegroundColor Red
     Show-StepLogTail -LogPath $LogPath
@@ -161,8 +146,6 @@ function Invoke-BuildStep {
 
 function Stop-ResourceMonitor {
     if (-not $global:ResourceMonitorJob) { return }
-    # Drain before stopping: emitted objects sit in the job's output buffer and
-    # go with the job once it is removed.
     $global:ResourceSamples = @(Receive-Job -Job $global:ResourceMonitorJob -ErrorAction SilentlyContinue)
     Stop-Job $global:ResourceMonitorJob -ErrorAction SilentlyContinue
     Remove-Job $global:ResourceMonitorJob -Force -ErrorAction SilentlyContinue
@@ -183,8 +166,6 @@ function Show-ResourceSummary {
         "  Resource use (1 sample)"
     }
 
-    # Every CPU row shares the 0..logical scale, so a tool's shape can be read
-    # against the total instead of needing its own axis.
     $cores = @($samples | ForEach-Object { ($_.Cores | Measure-Object -Sum).Sum })
     $rss = @($samples | ForEach-Object { [double]$_.RssGb })
 
@@ -195,8 +176,6 @@ function Show-ResourceSummary {
         ($cores | Measure-Object -Average).Average, ($cores | Measure-Object -Maximum).Maximum, $logical)
     Write-Host ("    total    " + (Format-Sparkline -Values $cores -Min 0 -Max $logical)) -ForegroundColor Cyan
 
-    # Share is over the whole run, not the peak: a tool can own the peak instant
-    # and still be minor overall, and that is what the split is asked about.
     $coreSum = ($cores | Measure-Object -Sum).Sum
     for ($i = 0; $i -lt $global:ResourceCategories.Count; $i++) {
         $values = @($samples | ForEach-Object { [double]$_.Cores[$i] })
