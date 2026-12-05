@@ -1,3 +1,31 @@
+# Unit: Native process invocation
+# Shared helper so every CMake/Ninja call streams its output, keeps a log and
+# turns a non-zero exit code into a terminating error with a visible tail.
+
+function Format-StepOutputLine {
+    param([string]$Text, [ref]$LastLine)
+
+    if (-not $Text.Trim()) { return }
+    # Merging native stderr with 2>&1 surfaces bare type names where the
+    # record carries no message; they split the real error text.
+    if ($Text.Trim() -match '^System\.Management\.Automation\.\w+Exception$') { return }
+    $span = if ($global:BuildStarted) { (Get-Date) - $global:BuildStarted } else { [TimeSpan]::Zero }
+    $ts = "[{0}:{1:00}:{2:00}]" -f [math]::Floor($span.TotalHours), ([math]::Floor($span.TotalMinutes) % 60), [math]::Round($span.Seconds)
+    $raw = "$ts $Text"
+    # CMake sometimes prints the same message twice.
+    if ($raw -eq $LastLine.Value) { return }
+    $LastLine.Value = $raw
+    return $raw
+}
+
+function Show-StepLogTail {
+    param([string]$LogPath)
+
+    if (-not $LogPath -or -not (Test-Path $LogPath)) { return }
+    Write-Host "--- Last 30 lines of $LogPath ---" -ForegroundColor DarkGray
+    Get-Content $LogPath | Select-Object -Last 30 | ForEach-Object { Write-Host $_ -ForegroundColor DarkGray }
+}
+
 function Invoke-BuildStep {
     param(
         [string]$Label,
