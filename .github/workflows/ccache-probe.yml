@@ -1,6 +1,9 @@
 name: ccache probe
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ccache-probe.yml
 
 jobs:
   probe:
