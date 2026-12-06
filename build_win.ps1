@@ -213,6 +213,12 @@ $ccachePath = $null
 $ccacheCmd = Get-Command ccache -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($ccacheCmd) { $ccachePath = $ccacheCmd.Source }
 
+# try_compile's nested configure takes CMAKE_*_COMPILER_LAUNCHER from the
+# environment, not from the -D we pass. With Strawberry stripped below, a bare
+# "ccache" cannot be found and Ninja fails with "CreateProcess failed".
+$env:CMAKE_C_COMPILER_LAUNCHER = ""
+$env:CMAKE_CXX_COMPILER_LAUNCHER = ""
+
 $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike '*Strawberry\c\bin' }) -join ';'
 
 if (-not $Cache -or $Cache -eq "") {

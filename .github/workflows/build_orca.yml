@@ -752,12 +752,9 @@ jobs:
           # The Visual Studio generator ignores CMAKE_*_COMPILER_LAUNCHER, so
           # MSVC has to build with Ninja to get cache hits.
           $useCache   = if ($flags -contains "--ccache" -or $useClangCl -or ($useMsvc -and $useNinja)) { "ccache" } else { "off" }
-          # The restore step exports CMAKE_*_COMPILER_LAUNCHER=ccache. Clear it
-          # so build_win.ps1's absolute ccache path is the one CMake uses.
-          if ($useClangCl) {
-            $env:CMAKE_C_COMPILER_LAUNCHER = ""
-            $env:CMAKE_CXX_COMPILER_LAUNCHER = ""
-          }
+          # build_win.ps1 clears the restore step's CMAKE_*_COMPILER_LAUNCHER
+          # env vars itself; try_compile inherits them and bare ccache is not
+          # on PATH once Strawberry is stripped.
           # Bind the switch directly: splatting a string binds it positionally and breaks
           # parameter binding on build_win.ps1.
           & "${{ github.workspace }}\build_win.ps1" -Slicer -Tests -InstallSlicer -Arch ${{ inputs.arch }} -SlicerDir $env:BUILD_DIR -DepsDir $deps -ClangCl:$useClangCl -Ninja:$useNinja -Msvc:$useMsvc -Msbuild:$useMsbuild -Cache:$useCache -Clean:$cleanBuild
