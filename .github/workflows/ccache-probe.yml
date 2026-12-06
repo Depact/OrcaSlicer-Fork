@@ -1,0 +1,47 @@
+name: ccache probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Which ccache
+        shell: pwsh
+        run: |
+          Write-Host "--- where ccache ---"
+          where.exe ccache
+          Write-Host "--- get-command ---"
+          Get-Command ccache -All -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "SOURCE=$($_.Source)"
+            & $_.Source --version | Select-Object -First 1
+          }
+          Write-Host "--- vs installs ---"
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Write-Host "--- strawberry ---"
+          Get-ChildItem "C:\Strawberry\c\bin\ccache*" -ErrorAction SilentlyContinue | Select-Object FullName, Length
+
+      - uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: probe
+          restore: false
+          save: false
+          job-summary: ''
+
+      - name: Compile through ccache
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $cl = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\cl.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          Write-Host "CL=$($cl.FullName)"
+          Set-Content -LiteralPath probe.c -Value 'int main(void){return 0;}'
+          Write-Host "--- bare ccache ---"
+          ccache $cl.FullName /nologo /c probe.c
+          Write-Host "BARE_EXIT=$LASTEXITCODE"
+          Write-Host "--- absolute strawberry ccache ---"
+          & 'C:\Strawberry\c\bin\ccache.exe' $cl.FullName /nologo /c probe.c
+          Write-Host "ABS_EXIT=$LASTEXITCODE"
+          Write-Host "--- quoted string form ---"
+          cmd /c "ccache `"$($cl.FullName)`" /nologo /c probe.c"
+          Write-Host "QUOTED_EXIT=$LASTEXITCODE"
