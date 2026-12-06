@@ -109,7 +109,7 @@ jobs:
 
       - uses: lukka/get-cmake@latest
         with:
-          cmakeVersion: "~4.3.0"  # use most recent 4.3.x version
+          cmakeVersion: "~4.4.0"  # 4.3 shortens cl.exe to an 8.3 path in try_compile, which ccache cannot spawn
           useLocalCache: true         # <--= Use the local cache (default is 'false').
           useCloudCache: true
 
