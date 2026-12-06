@@ -19,7 +19,11 @@ function Find-VsInstall {
         $found = & $vswhere -latest -products * `
             -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
             -property installationPath 2>$null
-        if ($found) { return $found.Trim() }
+        if ($found) {
+            # vswhere can return an 8.3 path; ccache's CreateProcess cannot
+            # spawn cl.exe through it, so resolve the long form here.
+            return (Get-Item -LiteralPath $found.Trim()).FullName
+        }
     }
     foreach ($version in @("2022", "18")) {
         foreach ($root in @("$env:ProgramFiles\\Microsoft Visual Studio\\$version", "${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\$version")) {
@@ -49,7 +53,7 @@ function Resolve-Compiler {
             $clangClExe = (Resolve-Path $env:ORCA_CLANG_CL).Path
         } else {
             $clangCmd = Get-Command clang-cl -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($clangCmd) { $clangClExe = $clangCmd.Source }
+            if ($clangCmd) { $clangClExe = (Get-Item -LiteralPath $clangCmd.Source).FullName }
             else {
                 $vsClang = Join-Path $VsInstall "VC\Tools\Llvm\x64\bin\clang-cl.exe"
                 if (Test-Path $vsClang) { $clangClExe = $vsClang }
@@ -63,10 +67,10 @@ function Resolve-Compiler {
         $targetArch = if ($Arch -eq "ARM64") { "arm64" } else { "x64" }
         $vsCl = Get-ChildItem -Path (Join-Path $VsInstall "VC\Tools\MSVC\*\\bin\\Host$hostArch\$targetArch\cl.exe") -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1
-        if ($vsCl) { $clExe = $vsCl.FullName }
+        if ($vsCl) { $clExe = (Get-Item -LiteralPath $vsCl.FullName).FullName }
         else {
             $clCmd = Get-Command cl -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($clCmd) { $clExe = $clCmd.Source }
+            if ($clCmd) { $clExe = (Get-Item -LiteralPath $clCmd.Source).FullName }
         }
         if (-not $clExe) { throw "cl.exe was not found. Install Visual Studio with the C++ workload, or point -ClangPath/ORCA_CLANG_CL at clang-cl.exe." }
     }
