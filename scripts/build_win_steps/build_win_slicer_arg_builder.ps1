@@ -153,6 +153,15 @@ function Get-SlicerConfigureArgs {
         [string] $RunnerTemp
     )
 
-    $baseArgs = Get-BaseCmakeArgs -NoPch:$NoPch -Tests:$Tests -Msbuild:$Msbuild -Ninja:$Ninja -ClangCl:$ClangCl -Arch $Arch
+    $baseArgs = @(Get-BaseCmakeArgs -NoPch:$NoPch -Tests:$Tests -Msbuild:$Msbuild -Ninja:$Ninja -ClangCl:$ClangCl -Arch $Arch)
+    # ccache 4.9 cannot cache a compile with /Zi, which SLIC3R_MSVC_PDB adds by
+    # default. Embed the symbols in the objects instead (/Z7) and let the linker
+    # write the PDB, so the cache works and the PDB artifact still ships.
+    if ($ccacheExe -and -not $ClangCl -and -not $Msbuild) {
+        $baseArgs += "-DSLIC3R_MSVC_PDB=OFF"
+        $baseArgs += "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded"
+        $baseArgs += "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
+        $baseArgs += "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
+    }
     return Apply-JpegPinAndEnv -CmakeArgs $baseArgs -DepsDir $DepsDir -ccacheExe $ccacheExe -IncludeEnv $IncludeEnv -RunnerTemp $RunnerTemp
 }
