@@ -1238,8 +1238,36 @@ jobs:
           echo "| Cache Hit rate | **${pct}%** (${hits}/${total}) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Cache used | ${size} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
+          # Say why this compiler was picked: clang-cl needs to be 22+ for the
+          # MSVC STL, and the hosted images do not all ship one that new.
+          compiler="${{ inputs.compiler }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            clang_exe=$(command -v clang-cl 2>/dev/null || true)
+            if [ -z "$clang_exe" ] && [ -x "/c/Program Files/LLVM/bin/clang-cl.exe" ]; then
+              clang_exe="/c/Program Files/LLVM/bin/clang-cl.exe"
+            fi
+            clang_ver=""
+            if [ -n "$clang_exe" ]; then
+              clang_ver=$("$clang_exe" --version 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+            fi
+            if [ -n "$clang_ver" ]; then
+              clang_major=${clang_ver%%.*}
+              if [ "$compiler" = "clang" ]; then
+                note="Built on **clang** (clang-cl ${clang_ver})."
+              elif [ "$clang_major" -ge 22 ]; then
+                note="Built on **${compiler}**, but clang-cl ${clang_ver} is new enough to switch."
+              else
+                note="Built on **${compiler}** because clang-cl ${clang_ver} is too old for the MSVC STL (22+ required)."
+              fi
+              echo "**Compiler:** ${note}" >> "$GITHUB_STEP_SUMMARY"
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           # Also as a workflow command annotation (one line in the job log)
           echo "::notice title=ccache stats (${{ inputs.os }} ${{ inputs.arch }})::${took}, ${pct}% cache hit rate (${hits}/${total}), ${size}"
+          if [ -n "${note:-}" ]; then
+            echo "Compiler note: ${note}"
+          fi
 
       # Entries are immutable, so the new one is saved first and the older
       # ones for this leg on this ref are dropped afterwards: a failed save
