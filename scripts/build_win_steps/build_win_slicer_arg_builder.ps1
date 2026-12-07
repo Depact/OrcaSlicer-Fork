@@ -160,6 +160,11 @@ function Get-SlicerConfigureArgs {
     if ($ccacheExe -and -not $ClangCl -and -not $Msbuild) {
         $baseArgs += "-DSLIC3R_MSVC_PDB=OFF"
         $baseArgs += "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded"
+        # MSVC writes a timestamp into the .pch, so every clean build produced a
+        # different PCH and no /Yu compile could ever hit. /Brepro makes the
+        # compiler output deterministic, which also makes the PCH stable.
+        $baseArgs += "-DCMAKE_C_FLAGS=/Brepro"
+        $baseArgs += "-DCMAKE_CXX_FLAGS=/Brepro"
         $baseArgs += "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
         $baseArgs += "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
     }
