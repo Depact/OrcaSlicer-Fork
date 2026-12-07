@@ -162,9 +162,11 @@ function Get-SlicerConfigureArgs {
         $baseArgs += "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded"
         # MSVC writes a timestamp into the .pch, so every clean build produced a
         # different PCH and no /Yu compile could ever hit. /Brepro makes the
-        # compiler output deterministic, which also makes the PCH stable.
-        $baseArgs += "-DCMAKE_C_FLAGS=/Brepro"
-        $baseArgs += "-DCMAKE_CXX_FLAGS=/Brepro"
+        # compiler output deterministic, which also makes the PCH stable. Passing
+        # CMAKE_*_FLAGS replaces CMake's MSVC defaults instead of appending, so
+        # restate them: without /EHsc the warning-as-error targets fail on C4530.
+        $baseArgs += "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS /Brepro"
+        $baseArgs += "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /GR /EHsc /Brepro"
         $baseArgs += "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
         $baseArgs += "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF"
     }
