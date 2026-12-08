@@ -4,7 +4,7 @@
 # install the caches into it and delete the preset JSONs they replace, so a
 # build ships one copy of its presets instead of two.
 #
-#   scripts\build_preset_cache.ps1 [build_dir] [target_dir ...]
+#   scripts\gha\build_preset_cache.ps1 [build_dir] [target_dir ...]
 #
 #   build_dir   defaults to "build"
 #   target_dir  profiles directories to ship into. Caches are generated into
@@ -33,8 +33,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# $PSScriptRoot is scripts\, not the repo root, so step up one level.
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+# $PSScriptRoot is scripts\gha\, two levels below the repo root.
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 # PowerShell resolves commands at call time, so functions must be declared above
 # their caller.

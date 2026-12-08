@@ -640,7 +640,7 @@ jobs:
         # runner gets a cached portable copy.
         run: |
           $buildStart = Get-Date
-          & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
+          & "${{ github.workspace }}\scripts\gha\ensure_strawberry_perl.ps1"
           # Clang 22+ is required for the MSVC STL. The arm64 image ships it in
           # Program Files; fail here, not mid-build, if that changes.
           if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
@@ -689,7 +689,7 @@ jobs:
         shell: powershell
         # Shipped into both the already-installed tree (portable zip, MSIX) and
         # the checkout cpack re-installs from when it builds the NSIS installer.
-        run: .\scripts\build_preset_cache.ps1 -PruneSource -BuildDir $env:BUILD_DIR -TargetDir "resources\profiles", "$env:BUILD_DIR\OrcaSlicer\resources\profiles"
+        run: .\scripts\gha\build_preset_cache.ps1 -PruneSource -BuildDir $env:BUILD_DIR -TargetDir "resources\profiles", "$env:BUILD_DIR\OrcaSlicer\resources\profiles"
 
       # Taken after the build because the token lasts an hour, which covers signing, the installer
       # build and the checks.

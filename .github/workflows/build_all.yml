@@ -22,11 +22,12 @@ on:
      - 'build_win.ps1'
      - 'scripts/test_build_win.ps1'
      - 'scripts/build_win_steps/**'
-     - 'scripts/test_build_win_orchestrator.ps1'
+     - 'scripts/tests/test_build_win_orchestrator.ps1'
      - 'scripts/check_exception_throw_info.ps1'
      - 'scripts/test_check_exception_throw_info.ps1'
      - 'build_release_macos.sh'
      - 'scripts/build_preset_cache.*'
+     - 'scripts/gha/**'
      - 'scripts/prune_cached_presets.ps1'
      - 'scripts/test_prune_cached_presets.ps1'
      - 'scripts/flatpak/**'
@@ -54,11 +55,12 @@ on:
      - 'build_win.ps1'
      - 'scripts/test_build_win.ps1'
      - 'scripts/build_win_steps/**'
-     - 'scripts/test_build_win_orchestrator.ps1'
+     - 'scripts/tests/test_build_win_orchestrator.ps1'
      - 'scripts/check_exception_throw_info.ps1'
      - 'scripts/test_check_exception_throw_info.ps1'
      - 'build_release_macos.sh'
      - 'scripts/build_preset_cache.*'
+     - 'scripts/gha/**'
      - 'scripts/prune_cached_presets.ps1'
      - 'scripts/test_prune_cached_presets.ps1'
      - 'scripts/msix/**'
@@ -134,7 +136,9 @@ jobs:
         run: |
           if git diff --quiet HEAD^1 HEAD -- build_win.bat build_win.ps1 .github/workflows/build_all.yml \
               scripts/build_win_steps scripts/check_exception_throw_info.ps1 scripts/prune_cached_presets.ps1 \
-              scripts/test_build_win.ps1 scripts/test_build_win_orchestrator.ps1 \
+              scripts/tests/test_build_win_orchestrator.ps1 \
+              scripts/gha/ensure_strawberry_perl.ps1 scripts/gha/build_preset_cache.ps1 \
+              scripts/test_build_win.ps1 \
               scripts/test_check_exception_throw_info.ps1 scripts/test_prune_cached_presets.ps1; then
             echo "No build script changes."
           else
@@ -161,7 +165,7 @@ jobs:
 
       - name: Run the native process helper tests
         shell: powershell
-        run: .\scripts\test_build_win_orchestrator.ps1
+        run: .\scripts\tests\test_build_win_orchestrator.ps1
 
       - name: Run the exception throw info check tests
         shell: powershell

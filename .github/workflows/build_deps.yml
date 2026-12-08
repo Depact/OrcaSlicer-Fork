@@ -177,7 +177,7 @@ jobs:
             # Strawberry Perl backs OpenSSL's Configure, and Git's cygwin perl
             # would otherwise win on PATH. Hosted images preinstall it; the
             # self-hosted runner gets a cached portable copy.
-            & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
+            & "${{ github.workspace }}\scripts\gha\ensure_strawberry_perl.ps1"
             # NASM enables OpenSSL SIMD; choco is unavailable on the self-hosted
             # runner (no admin), so a missing NASM is only a warning there.
             if (-not "${{ vars.SELF_HOSTED }}") {

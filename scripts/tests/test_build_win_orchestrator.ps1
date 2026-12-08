@@ -16,7 +16,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $here = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-. (Join-Path $here 'build_win_steps\build_win_orchestrator.ps1')
+. (Join-Path $here '..\build_win_steps\build_win_orchestrator.ps1')
 
 $failures = New-Object System.Collections.Generic.List[string]
 function Assert-Equal {
