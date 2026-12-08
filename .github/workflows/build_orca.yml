@@ -1147,11 +1147,11 @@ jobs:
             if [ -n "$clang_ver" ]; then
               clang_major=${clang_ver%%.*}
               if [ "$compiler" = "clang" ]; then
-                note="Built on **clang** (clang-cl ${clang_ver})."
+                note="clang; image clang-cl ${clang_ver}."
               elif [ "$clang_major" -ge 22 ]; then
-                note="Built on **${compiler}**, but clang-cl ${clang_ver} is new enough to switch."
+                note="${compiler}; image clang-cl ${clang_ver} is 22+, so a switch is possible."
               else
-                note="Built on **${compiler}** because clang-cl ${clang_ver} is too old for the MSVC STL (22+ required)."
+                note="${compiler}; image clang-cl ${clang_ver} is below 22, which the MSVC STL requires."
               fi
               echo "**Compiler:** ${note}" >> "$GITHUB_STEP_SUMMARY"
               echo "" >> "$GITHUB_STEP_SUMMARY"
