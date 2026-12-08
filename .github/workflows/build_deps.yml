@@ -184,74 +184,19 @@ jobs:
               choco install nasm -y 2>$null | Out-Null
             }
 
-            # Clang 22+ is required for the MSVC STL on the image. Chocolatey's
-            # llvm is stuck at 20.1.8, so fetch LLVM 23.1.6 from GitHub releases.
+            # Clang 22+ is required for the MSVC STL. The arm64 image ships it in
+            # Program Files; fail here, not mid-build, if that changes.
             if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
-              $llvmClangPath = "C:\Program Files\LLVM\bin\clang-cl.exe"
-              $vsClangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
-              $clangClFound = $false
+              $clangExe = "C:\Program Files\LLVM\bin\clang-cl.exe"
+              if (-not (Test-Path $clangExe)) { throw "clang-cl not found at $clangExe" }
               $clangVersion = 0
-              $bestClangPath = $null
-              $bestClangVersion = 0
-
-              if (Test-Path $llvmClangPath) {
-                $output = & $llvmClangPath --version 2>$null | Select-Object -First 1
-                if ($output -match '(\d+)\.') {
-                  $v = [int]$matches[1]
-                  if ($v -gt $bestClangVersion) { $bestClangVersion = $v; $bestClangPath = $llvmClangPath }
-                  Write-Host "clang-cl $v found at $llvmClangPath"
-                }
-              }
-
-              if (Test-Path $vsClangClPath) {
-                $output = & $vsClangClPath --version 2>$null | Select-Object -First 1
-                if ($output -match '(\d+)\.') {
-                  $v = [int]$matches[1]
-                  if ($v -gt $bestClangVersion) { $bestClangVersion = $v; $bestClangPath = $vsClangClPath }
-                  Write-Host "clang-cl $v found at $vsClangClPath"
-                }
-              }
-
-              if ($bestClangPath) {
-                $clangClFound = $true
-                $clangVersion = $bestClangVersion
-                $llvmClangPath = $bestClangPath
-                Write-Host "Using clang-cl $clangVersion from $bestClangPath"
-              }
-
-              if (-not $clangClFound) {
-                Write-Host "clang-cl not found; installing LLVM 23.1.6 from GitHub releases..."
-                $needInstall = $true
-              } elseif ($clangVersion -lt 22) {
-                Write-Host "clang-cl $clangVersion is too old (< 22); installing LLVM 23.1.6 from GitHub releases..."
-                $needInstall = $true
-              } else {
-                Write-Host "clang-cl $clangVersion is sufficient (>= 22)"
-                $needInstall = $false
-              }
-
-              if ($needInstall) {
-                # Install to C:\llvm-23.1.6 to avoid RUNNER_TEMP forward-slash issues.
-                # Extract straight there: extracting under RUNNER_TEMP on D: first made
-                # the final step a 4 GB cross-volume copy to C:, which dominated the
-                # install time.
-                $llvmDir = "C:\llvm-23.1.6"
-                $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
-                Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
-                if (Test-Path $llvmDir) { Remove-Item $llvmDir -Recurse -Force }
-                New-Item -ItemType Directory -Path $llvmDir | Out-Null
-                # The tarball has a single clang+llvm-... root; strip it so bin\ sits
-                # directly under $llvmDir.
-                tar -xJf "$archivePath" -C "$llvmDir" --strip-components=1
-                Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
-                $llvmClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
-                if (Test-Path $llvmClangPath) {
-                  echo "PATH=$llvmDir\bin;$env:PATH" >> $env:GITHUB_PATH
-                  $env:PATH = "$llvmDir\bin;$env:PATH"
-                  Write-Host "Added $llvmDir\bin to PATH"
-                } else {
-                  Write-Warning "clang-cl not found after LLVM installation; build may fail."
-                }
+              $output = & $clangExe --version 2>$null | Select-Object -First 1
+              if ($output -match '(\d+)\.') { $clangVersion = [int]$matches[1] }
+              if ($clangVersion -lt 22) { throw "clang-cl 22+ is required for the MSVC STL (found: $output)" }
+              $clangBin = Split-Path $clangExe -Parent
+              if ($env:PATH -notlike "*$clangBin*") {
+                echo "$clangBin" >> $env:GITHUB_PATH
+                $env:PATH = "$clangBin;$env:PATH"
               }
             }
 

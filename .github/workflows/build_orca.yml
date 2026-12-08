@@ -628,20 +628,12 @@ jobs:
           distribution: microsoft
           java-version: '21'
 
-      - name: Restore LLVM
-        id: llvm_cache
-        if: runner.os == 'Windows' && inputs.arch == 'x64' && inputs.compiler == 'clang' && !vars.SELF_HOSTED
-        uses: actions/cache/restore@v6
-        with:
-          path: C:\llvm-23.1.6
-          key: llvm-23.1.6-windows-x64
-
       - name: Build slicer Win
         id: build_slicer_win
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
-        # 180 leaves room for the LLVM install and configure around the
-        # orchestrator's 150-minute build cap.
+        # 180 leaves room for configure and packaging around the orchestrator's
+        # 150-minute build cap.
         timeout-minutes: 180
         # Strawberry Perl backs OpenSSL's Configure, and Git's cygwin perl would
         # otherwise win on PATH. Hosted images preinstall it; the self-hosted
@@ -649,85 +641,19 @@ jobs:
         run: |
           $buildStart = Get-Date
           & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
-          # Clang 22+ is required for the MSVC STL on the image. Chocolatey's
-          # llvm is stuck at 20.1.8, so fetch LLVM 23.1.6 from GitHub releases.
+          # Clang 22+ is required for the MSVC STL. The arm64 image ships it in
+          # Program Files; fail here, not mid-build, if that changes.
           if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
-            $llvmDir = "C:\llvm-23.1.6"
-            $llvmComplete = Join-Path $llvmDir ".complete"
-            $cachedClangPath = Join-Path $llvmDir "bin\clang-cl.exe"
-            $llvmClangPath = "C:\Program Files\LLVM\bin\clang-cl.exe"
-            $vsClangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
-            $clangClFound = $false
+            $clangExe = "C:\Program Files\LLVM\bin\clang-cl.exe"
+            if (-not (Test-Path $clangExe)) { throw "clang-cl not found at $clangExe" }
             $clangVersion = 0
-            $bestClangPath = $null
-            $bestClangVersion = 0
-
-            # Check the restored LLVM tree first, then the standalone and VS
-            # installs, and use the newest clang-cl found. The marker keeps a
-            # partial extraction from being treated as usable.
-            $candidates = @()
-            if ("${{ inputs.arch }}" -eq "x64" -and (Test-Path $cachedClangPath) -and (Test-Path $llvmComplete)) {
-              $candidates += $cachedClangPath
-            }
-            $candidates += $llvmClangPath
-            $candidates += $vsClangClPath
-
-            foreach ($candidate in $candidates) {
-              if (-not (Test-Path $candidate)) { continue }
-              $output = & $candidate --version 2>$null | Select-Object -First 1
-              if ($output -match '(\d+)\.') {
-                $v = [int]$matches[1]
-                if ($v -gt $bestClangVersion) { $bestClangVersion = $v; $bestClangPath = $candidate }
-                Write-Host "clang-cl $v found at $candidate"
-              }
-            }
-
-            if ($bestClangPath) {
-              $clangClFound = $true
-              $clangVersion = $bestClangVersion
-              $llvmClangPath = $bestClangPath
-              Write-Host "Using clang-cl $clangVersion from $bestClangPath"
-            }
-
-            if (-not $clangClFound) {
-              Write-Host "clang-cl not found; installing LLVM 23.1.6 from GitHub releases..."
-              $needInstall = $true
-            } elseif ($clangVersion -lt 22) {
-              Write-Host "clang-cl $clangVersion is too old (< 22); installing LLVM 23.1.6 from GitHub releases..."
-              $needInstall = $true
-            } else {
-              Write-Host "clang-cl $clangVersion is sufficient (>= 22)"
-              $needInstall = $false
-            }
-
-            if ($needInstall) {
-              # Install to C:\llvm-23.1.6 to avoid RUNNER_TEMP forward-slash issues.
-              # Extract straight there: extracting under RUNNER_TEMP on D: first made
-              # the final step a 4 GB cross-volume copy to C:, which dominated the
-              # install time.
-              $archivePath = "$env:RUNNER_TEMP\llvm-23.1.6.tar.xz"
-              Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang+llvm-23.1.6-x86_64-pc-windows-msvc.tar.xz" -OutFile $archivePath -UseBasicParsing
-              if (Test-Path $llvmDir) { Remove-Item $llvmDir -Recurse -Force }
-              New-Item -ItemType Directory -Path $llvmDir | Out-Null
-              # The tarball has a single clang+llvm-... root; strip it so bin\ sits
-              # directly under $llvmDir.
-              tar -xJf "$archivePath" -C "$llvmDir" --strip-components=1
-              if ($LASTEXITCODE -ne 0) { throw "LLVM extraction failed (tar exit $LASTEXITCODE)." }
-              Remove-Item $archivePath -Force -ErrorAction SilentlyContinue
-              # The cache-save check and the next run's detection trust this
-              # marker, so a partial extraction is never cached or reused.
-              Set-Content -LiteralPath $llvmComplete -Value "23.1.6"
-              $llvmClangPath = $cachedClangPath
-              if (-not (Test-Path $llvmClangPath)) {
-                throw "clang-cl not found after LLVM installation; build would fail."
-              }
-            }
-
-            $clangBin = Split-Path $llvmClangPath -Parent
+            $output = & $clangExe --version 2>$null | Select-Object -First 1
+            if ($output -match '(\d+)\.') { $clangVersion = [int]$matches[1] }
+            if ($clangVersion -lt 22) { throw "clang-cl 22+ is required for the MSVC STL (found: $output)" }
+            $clangBin = Split-Path $clangExe -Parent
             if ($env:PATH -notlike "*$clangBin*") {
               echo "$clangBin" >> $env:GITHUB_PATH
               $env:PATH = "$clangBin;$env:PATH"
-              Write-Host "Added $clangBin to PATH"
             }
           }
           # cache-path is the install directory inside the deps build directory.
@@ -757,24 +683,6 @@ jobs:
           # the build itself.
           [int]((Get-Date) - $buildStart).TotalSeconds | Set-Content "$env:RUNNER_TEMP\build_seconds"
         shell: powershell
-
-      - name: Check LLVM install
-        id: llvm_check
-        if: always() && runner.os == 'Windows' && inputs.arch == 'x64' && inputs.compiler == 'clang' && !vars.SELF_HOSTED
-        shell: pwsh
-        run: |
-          if (Test-Path 'C:\llvm-23.1.6\.complete') {
-            "ok=true" >> $env:GITHUB_OUTPUT
-          } else {
-            "ok=false" >> $env:GITHUB_OUTPUT
-          }
-
-      - name: Save LLVM
-        if: always() && runner.os == 'Windows' && inputs.arch == 'x64' && inputs.compiler == 'clang' && !vars.SELF_HOSTED && steps.llvm_cache.outputs.cache-hit != 'true' && steps.llvm_check.outputs.ok == 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: C:\llvm-23.1.6
-          key: llvm-23.1.6-windows-x64
 
       - name: Build system preset cache (Windows)
         if: runner.os == 'Windows'
