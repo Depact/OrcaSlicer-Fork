@@ -1,0 +1,35 @@
+name: Deps cache key
+description: Key, prefix and path of the deps cache for one CI leg.
+
+inputs:
+  cache-os:
+    description: Leg name, such as linux-clang-aarch64, that scopes the key to one platform.
+    required: true
+  dep-folder:
+    description: Suffix of the deps install directory below deps/build.
+    required: false
+    default: /OrcaSlicer_dep
+
+outputs:
+  cache-key:
+    description: Exact key, the deps hash appended to the leg name.
+    value: ${{ steps.key.outputs.cache-key }}
+  cache-prefix:
+    description: Prefix the restore keys use, so a leg finds its own older entries.
+    value: ${{ steps.key.outputs.cache-prefix }}
+  cache-path:
+    description: Deps directory, relative to the workspace.
+    value: ${{ steps.key.outputs.cache-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Compute
+      id: key
+      shell: bash
+      # Only the deps inputs are hashed. A workflow file is deliberately not one
+      # of them: restructuring CI must not throw away a deps build it still wants.
+      run: |
+        echo "cache-key=${{ inputs.cache-os }}_${{ hashFiles('deps/**', 'CMakeLists.txt', 'deps/CMakeLists.txt', '.github/workflows/build_deps.yml', 'build_win.ps1', 'build_release_macos.sh', 'build_linux.sh') }}" >> "$GITHUB_OUTPUT"
+        echo "cache-prefix=${{ inputs.cache-os }}_" >> "$GITHUB_OUTPUT"
+        echo "cache-path=deps/build${{ inputs.dep-folder }}" >> "$GITHUB_OUTPUT"

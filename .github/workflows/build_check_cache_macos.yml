@@ -6,6 +6,12 @@ on:
       arch:
         required: true
         type: string
+      # The runner label, which the deps key names. A caller that omits it is
+      # hosted, and macos-15 matches what build_all.yml passes.
+      os:
+        required: false
+        type: string
+        default: macos-15
       build-deps-only:
         required: false
         type: boolean
@@ -17,64 +23,70 @@ on:
         type: boolean
         default: false
 
+# Read by scripts/ci_deps_cache.sh and scripts/ci_macos_admission.py.
 env:
   REPO: ${{ github.repository }}
+  # The workflow whose push and nightly builds save the deps caches.
   WORKFLOW: build_all.yml
+  # Every workflow with macOS builds, the first of them the one above.
   MACOS_WORKFLOWS: build_all.yml build_optional.yml
   BASE_REF: ${{ github.base_ref }}
 
 jobs:
   check_cache:
     name: Check Cache
-    runs-on: ubuntu-24.04
+    # Hosted macOS runners are scarce, so the lookup runs on Linux.
+    runs-on: ${{ startsWith(inputs.os, 'macos-') && 'ubuntu-24.04' || inputs.os }}
     outputs:
-      cache-key: ${{ steps.set_outputs.outputs.cache-key }}
-      cache-prefix: ${{ steps.set_outputs.outputs.cache-prefix }}
-      cache-path: ${{ steps.set_outputs.outputs.cache-path }}
+      cache-key: ${{ steps.key.outputs.cache-key }}
+      cache-prefix: ${{ steps.key.outputs.cache-prefix }}
+      cache-path: ${{ steps.key.outputs.cache-path }}
       valid-cache: ${{ steps.cache_deps.outputs.cache-hit }}
       macos-path: ${{ steps.macos_path.outputs.path }}
+      key-inputs: ${{ steps.wait_check.outputs.key-inputs }}
       wait-for: ${{ steps.wait_check.outputs.wait-for }}
       wait-since: ${{ steps.wait_check.outputs.wait-since }}
-      key-inputs: ${{ steps.wait_check.outputs.key-inputs }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           lfs: false
+          # The wait check compares the merge commit with its first parent.
           fetch-depth: 2
+          # Fetches deps/, which the key hashes, the action that computes it,
+          # and the wait script.
           sparse-checkout: |
             /deps/
             /scripts/ci_deps_cache.sh
+            /.github/actions/deps-cache-key/
           sparse-checkout-cone-mode: false
 
-      - name: set outputs
-        id: set_outputs
-        shell: bash
-        run: |
-          cache_os="${{ vars.SELF_HOSTED && 'macos' || inputs.os }}-${{ inputs.arch }}"
-          dep_folder="/${{ inputs.arch }}"
-          output_cmd="$GITHUB_OUTPUT"
-          # CI workflow files are excluded so refactors keep the cache usable.
-          echo "cache-key=${cache_os}_${{ hashFiles('deps/**', 'CMakeLists.txt', 'deps/CMakeLists.txt', '.github/workflows/build_deps.yml', 'build_win.ps1', 'build_release_macos.sh', 'build_linux.sh') }}" >> "$output_cmd"
-          echo "cache-prefix=${cache_os}_" >> "$output_cmd"
-          echo "cache-path=deps/build${dep_folder}" >> "$output_cmd"
+      - name: Deps cache key
+        id: key
+        uses: ./.github/actions/deps-cache-key
+        with:
+          cache-os: ${{ inputs.os }}-${{ inputs.arch }}
+          dep-folder: /${{ inputs.arch }}
 
+      # actions/cache matches the path too, so a Linux lookup for macOS uses the
+      # workspace of a hosted macOS job.
       - name: macOS cache path
         id: macos_path
-        run: echo "path=/Users/runner/work/${GITHUB_REPOSITORY#*/}/${GITHUB_REPOSITORY#*/}/${{ steps.set_outputs.outputs.cache-path }}" >> "$GITHUB_OUTPUT"
+        run: echo "path=/Users/runner/work/${GITHUB_REPOSITORY#*/}/${GITHUB_REPOSITORY#*/}/${{ steps.key.outputs.cache-path }}" >> "$GITHUB_OUTPUT"
 
       - name: load cache
         id: cache_deps
         uses: actions/cache@v6
         with:
           path: ${{ steps.macos_path.outputs.path }}
-          key: ${{ steps.set_outputs.outputs.cache-key }}
+          key: ${{ steps.key.outputs.cache-key }}
           restore-keys: |
-            ${{ steps.set_outputs.outputs.cache-prefix }}${{ github.base_ref }}_
-            ${{ steps.set_outputs.outputs.cache-prefix }}main_
-            ${{ steps.set_outputs.outputs.cache-prefix }}
+            ${{ steps.key.outputs.cache-prefix }}${{ github.base_ref }}_
+            ${{ steps.key.outputs.cache-prefix }}main_
+            ${{ steps.key.outputs.cache-prefix }}
           lookup-only: true
 
+      # A pull request that misses the cache can wait for a base branch build of the same deps.
       - name: check for a base branch build to wait for
         id: wait_check
         if: ${{ github.event_name == 'pull_request' && steps.cache_deps.outputs.cache-hit != 'true' }}
@@ -89,7 +101,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       WAIT_MINUTES: 120
+    # Must exceed WAIT_MINUTES.
     timeout-minutes: 130
+    # Waiting runs queue here, and only the first one holds a runner.
     concurrency:
       group: deps-wait-${{ github.base_ref }}-${{ needs.check_cache.outputs.cache-key }}
       queue: max
@@ -124,6 +138,8 @@ jobs:
             ${{ needs.check_cache.outputs.cache-prefix }}
           lookup-only: true
 
+  # Hosted macOS runners are scarce, so a pull request's macOS build waits until
+  # one is free that push and nightly builds do not need. See the script.
   macos_admission:
     name: Wait for a macOS runner
     needs: [check_cache, wait_for_deps]
@@ -132,11 +148,13 @@ jobs:
     env:
       WAIT_MINUTES: 240
       PRIORITY: false
+    # Must exceed WAIT_MINUTES.
     timeout-minutes: 250
+    # One line for every arch of every pull request, and only its first job polls.
     concurrency:
       group: macos-admission
       queue: max
-    steps:
+    steps: &macos_admission_steps
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -147,8 +165,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MACOS_RUNNER_LIMIT: ${{ vars.MACOS_RUNNER_LIMIT }}
+        # -u, or the log shows nothing until the wait ends.
         run: python3 -u scripts/ci_macos_admission.py
 
+  # The macos-priority label, when the run starts, puts a pull request in its own
+  # line, which the normal one yields to. The names are fixed, because a skipped
+  # job is listed under its unevaluated name, and the script matches both.
   macos_admission_priority:
     name: Wait for a macOS runner (priority)
     needs: [check_cache, wait_for_deps]
@@ -157,26 +179,18 @@ jobs:
     env:
       WAIT_MINUTES: 240
       PRIORITY: true
+    # Must exceed WAIT_MINUTES.
     timeout-minutes: 250
     concurrency:
       group: macos-admission-priority
       queue: max
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: scripts/ci_macos_admission.py
-          sparse-checkout-cone-mode: false
-
-      - name: wait for a macOS runner
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MACOS_RUNNER_LIMIT: ${{ vars.MACOS_RUNNER_LIMIT }}
-        run: python3 -u scripts/ci_macos_admission.py
+    steps: *macos_admission_steps
 
   build_deps:
-    name: Build Deps
+    name: Build
     needs: [check_cache, wait_for_deps, macos_admission, macos_admission_priority]
+    # A failed wait counts as no cache, so the deps are built here. A failed
+    # admission still builds rather than skip macOS.
     if: ${{ !cancelled() && needs.check_cache.result == 'success' }}
     uses: ./.github/workflows/build_deps.yml
     with:
@@ -184,7 +198,7 @@ jobs:
       cache-prefix: ${{ needs.check_cache.outputs.cache-prefix }}
       cache-path: ${{ needs.check_cache.outputs.cache-path }}
       valid-cache: ${{ needs.check_cache.outputs.valid-cache == 'true' || needs.wait_for_deps.outputs.hit == 'true' }}
-      os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || (inputs.arch == 'arm64' && 'macos-15' || 'macos-15-intel') }}
+      os: ${{ inputs.os }}
       arch: ${{ inputs.arch }}
       build-deps-only: ${{ inputs.build-deps-only }}
       force-build: ${{ inputs.force-build }}

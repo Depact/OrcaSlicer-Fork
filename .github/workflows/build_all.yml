@@ -186,7 +186,7 @@ jobs:
           && '[{"arch":"","os":"orca-lnx-server"}]'
           || '[{"arch":"","os":"ubuntu-24.04"},{"arch":"aarch64","os":"ubuntu-24.04-arm"}]') }}
     if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-linux != true }}
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_linux.yml
     with:
       os: ${{ matrix.os }}
       arch: ${{ matrix.arch }}
@@ -213,7 +213,7 @@ jobs:
       contents: write
       id-token: write
     if: ${{ !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.check_build_script.result) && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-windows != true }}
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_windows.yml
     with:
       os: ${{ matrix.os }}
       arch: ${{ matrix.arch }}
@@ -230,7 +230,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || '["arm64", "x86_64"]') }}
     if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-macos != true }}
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_macos.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
       arch: ${{ matrix.arch }}

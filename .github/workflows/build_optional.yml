@@ -136,7 +136,7 @@ jobs:
     concurrency:
       group: build-optional-macos-${{ matrix.arch }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_macos.yml
     with:
       os: ${{ vars.SELF_HOSTED && 'orca-macos-arm64' || 'macos-15' }}
       arch: ${{ matrix.arch }}
@@ -152,7 +152,7 @@ jobs:
     concurrency:
       group: build-optional-windows-arm64-${{ github.event.pull_request.number }}
       cancel-in-progress: true
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_windows.yml
     with:
       os: windows-11-vs2026-arm
       arch: arm64
@@ -185,7 +185,7 @@ jobs:
     concurrency:
       group: build-optional-windows-msvc-${{ github.event.pull_request.number }}
       cancel-in-progress: true
-    uses: ./.github/workflows/build_check_cache.yml
+    uses: ./.github/workflows/build_check_cache_windows.yml
     with:
       os: windows-2022
       arch: x64
