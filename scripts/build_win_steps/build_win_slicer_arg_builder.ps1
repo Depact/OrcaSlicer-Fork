@@ -58,7 +58,7 @@ function Pin-JpegToDeps {
 
     $cmakeArgs = $CmakeArgs
 
-    # Pin JPEG to deps so find_package finds libjpeg-turbo with JCS_EXT_RGBA
+    # find_package would otherwise pick a libjpeg without JCS_EXT_RGBA.
     $depsInstallRoot = $DepsDir
     $depsInstallDir = Join-Path $depsInstallRoot "OrcaSlicer_dep/usr/local"
     if (Test-Path $depsInstallDir -PathType Container) {

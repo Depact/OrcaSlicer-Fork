@@ -207,8 +207,7 @@ if ($Launch) { if (-not $InstallSlicer) { Write-Status "auto" "InstallSlicer ena
 . (Join-Path $UnitsDir "build_win_launch.ps1")
 
 # Strip Strawberry Perl's c\bin from PATH: its cmake.exe shadows the real CMake
-# and has a broken FindIconv.cmake. ccache is resolved explicitly BEFORE stripping
-# and passed via CMAKE_C_COMPILER_LAUNCHER (full path), so it doesn't need PATH.
+# and has a broken FindIconv.cmake.
 $ccachePath = $null
 $ccacheCmd = Get-Command ccache -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($ccacheCmd) { $ccachePath = $ccacheCmd.Source }

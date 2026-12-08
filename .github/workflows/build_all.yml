@@ -181,7 +181,6 @@ jobs:
         include: ${{ fromJSON(vars.SELF_HOSTED
           && '[{"arch":"","os":"orca-lnx-server"}]'
           || '[{"arch":"","os":"ubuntu-24.04"},{"arch":"aarch64","os":"ubuntu-24.04-arm"}]') }}
-    # Don't run scheduled builds on forks:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-linux != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
@@ -209,7 +208,6 @@ jobs:
       actions: write
       contents: write
       id-token: write
-    # Don't run scheduled builds on forks:
     if: ${{ !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.check_build_script.result) && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-windows != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
@@ -227,7 +225,6 @@ jobs:
       # build-macos-x86_64 label. Pushes build both and combine them below.
       matrix:
         arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || '["arm64", "x86_64"]') }}
-    # Don't run scheduled builds on forks:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'OrcaSlicer/OrcaSlicer') && inputs.skip-macos != true }}
     uses: ./.github/workflows/build_check_cache.yml
     with:
@@ -246,7 +243,6 @@ jobs:
       arch: universal
       macos-combine-only: true
     secrets: inherit
-  # One test job per built arch, on the runner that built it.
   unit_tests_linux_x86_64:
     name: Unit tests (Linux x86_64)
     needs: build_linux

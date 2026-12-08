@@ -42,7 +42,6 @@ foreach ($path in $candidatePaths) {
     if (Test-Path -Path "$path\perl.exe") {
         Write-Host "Adding Strawberry Perl to PATH: $path"
         $env:PATH = "$path;$env:PATH"
-        # Persist for subsequent steps in this job.
         echo "PATH=$env:PATH" >> $env:GITHUB_PATH
         exit 0
     }

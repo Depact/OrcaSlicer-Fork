@@ -85,11 +85,8 @@ function Invoke-BuildStep {
             $process.StartInfo = $processStartInfo
             $process.Start() | Out-Null
 
-            # Task.Factory.StartNew runs a script block without a runspace in
-            # Windows PowerShell, so it faulted and never read the pipes: the
-            # logs were empty and a full pipe could block the child. These are
-            # plain .NET async reads, drained in this thread, so both pipes keep
-            # moving while each line is still streamed and logged.
+            # Task.Factory.StartNew has no runspace in Windows PowerShell, so it
+            # faulted and left the pipes unread; read them with plain .NET tasks.
             $stdoutReader = $process.StandardOutput
             $stderrReader = $process.StandardError
             $stdoutTask = $stdoutReader.ReadLineAsync()
@@ -163,9 +160,8 @@ function Invoke-BuildStep {
         if ($logWriter) { $logWriter.Dispose() }
     }
 
-    # A zero exit left the retry loop through its success break, so return
-    # before the failure path. The reader bug meant no step ever reached that
-    # break, which is why the fall-through went unnoticed.
+    # A zero exit leaves the retry loop through its success break, so return
+    # before the failure path.
     if (-not $exceptionCaught -and $exitCode -eq 0) {
         return
     }

@@ -33,13 +33,21 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# $MyInvocation.MyCommand.Path is this script's own file, so its parent is
-# scripts\, not the repo: joining resources\profiles onto it found nothing and
-# the step died in two seconds. Siblings resolve the root from $PSScriptRoot.
+# $PSScriptRoot is scripts\, not the repo root, so step up one level.
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 
-# Declared before the first call: PowerShell resolves a command when it reaches
-# it, so a function written below its caller does not exist yet at that point.
+# PowerShell resolves commands at call time, so functions must be declared above
+# their caller.
+function Get-BuildConfigFromToolPath {
+    param($Tool)
+    # Multi-config generators put the tool under a config subdirectory;
+    # single-config generators put it directly under the build dir.
+    foreach ($config in @("Debug", "Release", "RelWithDebInfo", "MinSizeRel")) {
+        if ($Tool.DirectoryName -match $config) { return $config }
+    }
+    return "Release"
+}
+
 function Remove-StaleCaches {
     param([string]$ProfilesDir)
     Get-ChildItem -Path $ProfilesDir -Filter "*.opc" -ErrorAction SilentlyContinue | Remove-Item -Force
@@ -118,12 +126,7 @@ if (-not $tool) {
     throw "ERROR: generate_system_cache.exe not found under $BuildDir - build with -DORCA_TOOLS=ON`n       cmake -S $RepoRoot -B $BuildDir -DORCA_TOOLS=ON"
 }
 
-# The tool is multi-config on Windows, so its own directory names the config;
-# anything else means it was built single-config.
-$config = "Release"
-foreach ($c in @("Debug", "Release", "RelWithDebInfo", "MinSizeRel")) {
-    if ($tool.DirectoryName -match $c) { $config = $c; break }
-}
+$config = Get-BuildConfigFromToolPath -Tool $tool
 
 Write-Host "Building generate_system_cache in $BuildDir ($config)"
 & $Cmake --build $BuildDir --config $config --target generate_system_cache
@@ -142,9 +145,7 @@ if (-not (Test-Path $Profiles -PathType Container)) {
 }
 $Profiles = (Get-Item $Profiles).FullName
 
-# The tool links libslic3r, whose OCCT/CGAL dependencies are not next to it.
-# Both its own directory and the one TKernel.dll landed in go on PATH; a
-# full-tree scan added thirty directories and bought nothing.
+# The tool links libslic3r, whose OCCT/CGAL DLLs are not next to it.
 $dllDirs = @((Split-Path -Parent $tool.FullName))
 $tkernel = Get-ChildItem -Path $BuildDir -Filter "TKernel.dll" -Recurse -ErrorAction SilentlyContinue |
     Select-Object -First 1

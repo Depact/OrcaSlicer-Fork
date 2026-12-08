@@ -49,7 +49,6 @@ jobs:
       date:
     steps:
 
-      # Setup the environment
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -169,7 +168,6 @@ jobs:
           cp /clangarm64/include/gmp.h  $REPO/deps/GMP/gmp/include/
           cp /clangarm64/include/mpfr.h $REPO/deps/MPFR/mpfr/include/ || true
 
-      # Build Dependencies
       - name: Build on Windows
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
@@ -180,18 +178,14 @@ jobs:
             # would otherwise win on PATH. Hosted images preinstall it; the
             # self-hosted runner gets a cached portable copy.
             & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
-            # NASM for OpenSSL SIMD (warning only if missing, but nice to have).
-            # Chocolatey is unavailable on the self-hosted runner.
-            # Without it on Windows: choco fails on self-hosted (no admin)
+            # NASM enables OpenSSL SIMD; choco is unavailable on the self-hosted
+            # runner (no admin), so a missing NASM is only a warning there.
             if (-not "${{ vars.SELF_HOSTED }}") {
               choco install nasm -y 2>$null | Out-Null
             }
 
-            # Install Clang 22+ when compiler is clang (needed for deps build)
-            # windows-latest ships Clang-cl 20.1.8 which is too old for MSVC STL 14.52
-            # (requires Clang 22+ for Boost.Container).
-            # Chocolatey's llvm package is stuck at 20.1.8, so download LLVM 23.1.6
-            # directly from GitHub releases instead.
+            # Clang 22+ is required for the MSVC STL on the image. Chocolatey's
+            # llvm is stuck at 20.1.8, so fetch LLVM 23.1.6 from GitHub releases.
             if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
               $llvmClangPath = "C:\Program Files\LLVM\bin\clang-cl.exe"
               $vsClangClPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\Llvm\x64\bin\clang-cl.exe"
@@ -200,7 +194,6 @@ jobs:
               $bestClangPath = $null
               $bestClangVersion = 0
 
-              # Check both standalone LLVM and VS-installed clang-cl, use the newer one
               if (Test-Path $llvmClangPath) {
                 $output = & $llvmClangPath --version 2>$null | Select-Object -First 1
                 if ($output -match '(\d+)\.') {
@@ -264,7 +257,6 @@ jobs:
 
             # cache-path is the install directory inside the deps build directory.
             $deps = (Split-Path "${{ github.workspace }}/${{ inputs.cache-path }}").Replace('\', '/')
-            # Use flags from matrix if provided, otherwise fall back to compiler-based logic
             $flags = @("${{ inputs.flags }}" -split '\s+' | Where-Object { $_ })
             if (-not $flags) {
               $flags = if ("${{ inputs.compiler }}" -eq "clang") { "-l", "-x" } else { "--msvc", "--msbuild" }
@@ -281,7 +273,6 @@ jobs:
             & "${{ github.workspace }}\build_win.ps1" -Deps -Arch ${{ inputs.arch }} -DepsDir $deps -ClangCl:$useClangCl -Ninja:$useNinja -Msvc:$useMsvc -Msbuild:$useMsbuild -Cache off
         shell: powershell
 
-      # Save Windows deps to GitHub Actions cache so subsequent runs can restore it
       - name: Save Windows deps cache
         if: runner.os == 'Windows'
         uses: actions/cache/save@v6
@@ -316,7 +307,6 @@ jobs:
             tar -czvf OrcaSlicer_dep_ubuntu_$(date +"%Y%m%d").tar.gz destdir
 
 
-      # Upload Windows deps artifact
       - name: Upload Windows deps artifact
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v6

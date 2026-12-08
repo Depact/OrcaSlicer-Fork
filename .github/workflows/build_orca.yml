@@ -649,10 +649,8 @@ jobs:
         run: |
           $buildStart = Get-Date
           & "${{ github.workspace }}\scripts\ensure_strawberry_perl.ps1"
-          # Install Clang 22+ when compiler is clang (needed for slicer build)
-          # windows-latest ships Clang-cl 20.1.8 which is too old for MSVC STL 14.52
-          # Chocolatey's llvm package is stuck at 20.1.8, so download LLVM 23.1.6
-          # MSI directly from GitHub releases.
+          # Clang 22+ is required for the MSVC STL on the image. Chocolatey's
+          # llvm is stuck at 20.1.8, so fetch LLVM 23.1.6 from GitHub releases.
           if ("${{ inputs.compiler }}" -eq "clang" -and -not "${{ vars.SELF_HOSTED }}") {
             $llvmDir = "C:\llvm-23.1.6"
             $llvmComplete = Join-Path $llvmDir ".complete"
@@ -725,8 +723,6 @@ jobs:
               }
             }
 
-            # Put the chosen clang-cl on PATH whether it came from the cache or
-            # the install.
             $clangBin = Split-Path $llvmClangPath -Parent
             if ($env:PATH -notlike "*$clangBin*") {
               echo "$clangBin" >> $env:GITHUB_PATH
@@ -736,7 +732,6 @@ jobs:
           }
           # cache-path is the install directory inside the deps build directory.
           $deps = (Split-Path "${{ github.workspace }}/${{ inputs.cache-path }}").Replace('\', '/')
-          # Use flags from matrix if provided, otherwise fall back to compiler-based logic
           $flags = @("${{ inputs.flags }}" -split '\s+' | Where-Object { $_ })
           if (-not $flags) {
             $flags = if ("${{ inputs.compiler }}" -eq "clang") { "-l", "-x" } else { "--msvc", "-x" }
@@ -945,7 +940,6 @@ jobs:
           path: ${{ github.workspace }}/${{ env.BUILD_DIR }}/OrcaSlicer
 
       - name: Upload artifacts Win installer
-        # Without it on Windows: installer artifact upload (hosted only)
         if: runner.os == 'Windows' && !vars.SELF_HOSTED
         uses: actions/upload-artifact@v7
         with:
@@ -953,7 +947,6 @@ jobs:
           path: ${{ github.workspace }}/${{ env.BUILD_DIR }}/OrcaSlicer*.exe
 
       - name: Upload artifacts Win PDB
-        # Without it on Windows: PDB artifact upload (hosted only)
         if: runner.os == 'Windows' && inputs.arch != 'arm64' && !vars.SELF_HOSTED
         uses: actions/upload-artifact@v7
         with:
@@ -961,7 +954,6 @@ jobs:
           path: ${{ github.workspace }}/build/src/Release/Debug_PDB_${{ env.ver }}_for_developers_only.7z
 
       - name: Upload OrcaSlicer_profile_validator Win
-        # Without it on Windows: validator artifact upload (hosted only)
         if: runner.os == 'Windows' && inputs.arch != 'arm64' && !vars.SELF_HOSTED
         uses: actions/upload-artifact@v7
         with:
@@ -976,7 +968,6 @@ jobs:
         run: scripts\check_exception_throw_info.ps1 -BuildDir $env:BUILD_DIR
 
       - name: Deploy Windows release portable
-        # Without it on Windows: deploy only on hosted
         if: github.repository == 'OrcaSlicer/OrcaSlicer' && github.ref == 'refs/heads/main' && runner.os == 'Windows' && !vars.SELF_HOSTED
         uses: ./.github/actions/deploy-nightly
         with:
@@ -985,7 +976,6 @@ jobs:
           content_type: application/x-zip-compressed
 
       - name: Deploy Windows release installer
-        # Without it on Windows: deploy only on hosted
         if: github.repository == 'OrcaSlicer/OrcaSlicer' && github.ref == 'refs/heads/main' && runner.os == 'Windows' && !vars.SELF_HOSTED
         uses: ./.github/actions/deploy-nightly
         with:
@@ -994,7 +984,6 @@ jobs:
           content_type: application/x-msdownload
 
       - name: Deploy Windows OrcaSlicer_profile_validator release
-        # Without it on Windows: validator deploy only on hosted x86_64
         if: github.repository == 'OrcaSlicer/OrcaSlicer' && github.ref == 'refs/heads/main' && runner.os == 'Windows' && inputs.arch != 'arm64' && !vars.SELF_HOSTED
         uses: ./.github/actions/deploy-nightly
         with:
@@ -1003,7 +992,6 @@ jobs:
           content_type: application/x-msdownload
 
       - name: Build MSIX Store package Win
-        # Without it on Windows: MSIX build requires signing (hosted only)
         if: runner.os == 'Windows' && !vars.SELF_HOSTED
         working-directory: ${{ github.workspace }}
         shell: powershell
@@ -1017,7 +1005,6 @@ jobs:
             -PublisherDisplayName "${{ vars.ORCA_MSIX_PUBLISHER_DISPLAY_NAME || 'OrcaSlicer' }}"
 
       - name: Upload artifacts Win MSIX
-        # Without it on Windows: MSIX artifact upload (hosted only)
         if: runner.os == 'Windows' && !vars.SELF_HOSTED
         uses: actions/upload-artifact@v7
         with:
@@ -1229,7 +1216,6 @@ jobs:
               took="built in ${took}"
             fi
           fi
-          # Markdown table for the job summary under this step.
           echo "## ${{ inputs.os }} ${{ inputs.arch }} ccache stats" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
@@ -1263,7 +1249,6 @@ jobs:
               echo "" >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
-          # Also as a workflow command annotation (one line in the job log)
           echo "::notice title=ccache stats (${{ inputs.os }} ${{ inputs.arch }})::${took}, ${pct}% cache hit rate (${hits}/${total}), ${size}"
           if [ -n "${note:-}" ]; then
             echo "Compiler note: ${note}"

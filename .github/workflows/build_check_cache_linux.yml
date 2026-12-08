@@ -56,12 +56,10 @@ jobs:
         id: set_outputs
         shell: bash
         run: |
-          # Compute cache-os for Linux
           cache_os="linux-clang-${{ inputs.arch }}"
           dep_folder="/OrcaSlicer_dep"
           output_cmd="$GITHUB_OUTPUT"
-          # Workflow file excluded from hash: deps build doesn't depend on CI orchestration.
-          # This preserves cache continuity across CI refactors.
+          # CI workflow files are excluded so refactors keep the cache usable.
           echo "cache-key=${cache_os}_${{ hashFiles('deps/**', 'CMakeLists.txt', 'deps/CMakeLists.txt', '.github/workflows/build_deps.yml', 'build_win.ps1', 'build_release_macos.sh', 'build_linux.sh') }}" >> "$output_cmd"
           echo "cache-prefix=${cache_os}_" >> "$output_cmd"
           echo "cache-path=deps/build${dep_folder}" >> "$output_cmd"

@@ -60,12 +60,36 @@ function Format-Sparkline {
 
 function Show-CcacheStats {
     param([string]$CcachePath)
-    if (-not $CcachePath -or -not (Test-Path $CcachePath)) { return }
+    if (-not $CcachePath) { return }
     try {
-        & $CcachePath -s | ForEach-Object { Write-Status "ccache" $_ }
-    } catch {
-        Write-Status "ccache" "unavailable: $($_.Exception.Message)" "Yellow"
-    }
+        $stats = & $CcachePath --print-stats
+        $hits = 0
+        $misses = 0
+        $cacheKiB = 0
+        $maxCacheKiB = 0
+        foreach ($line in $stats) {
+            if ($line -match '^(\w+)\t(\d+)$') {
+                $value = [int]$matches[2]
+                switch ($matches[1]) {
+                    'direct_cache_hit' { $hits += $value }
+                    'local_storage_hit' { $hits += $value }
+                    'cache_miss' { $misses = $value }
+                    'direct_cache_miss' { $misses += $value }
+                    'local_storage_miss' { $misses += $value }
+                    'cache_size_kibibyte' { $cacheKiB = $value }
+                    'max_cache_size_kibibyte' { $maxCacheKiB = $value }
+                }
+            }
+        }
+        $calls = $hits + $misses
+        if ($calls -gt 0) {
+            $hitRate = [math]::Round(100 * $hits / $calls, 1)
+            $cacheGB = "{0:N1}" -f ($cacheKiB / 1024 / 1024)
+            $maxGB = "{0:N1}" -f ($maxCacheKiB / 1024 / 1024)
+            $pct = if ($maxCacheKiB -gt 0) { [math]::Round(100 * $cacheKiB / $maxCacheKiB, 2) } else { 0 }
+            Write-Host ("  ccache: {0}% hit rate ({1}/{2}), {3} / {4} ({5}%)" -f $hitRate, $hits, $calls, $cacheGB, $maxGB, $pct)
+        }
+    } catch { }
 }
 
 function Show-BuildSummary {
@@ -78,48 +102,11 @@ function Show-BuildSummary {
     Write-Host ""
     Write-Step "[7/7] Build finished"
 
-    # Compact ccache status after build (using --print-stats for machine-parsable output)
-    if ($CcachePath) {
-        try {
-            $stats = & $CcachePath --print-stats
-            $calls = 0; $hits = 0; $misses = 0; $cacheKiB = 0; $maxCacheKiB = 0
-            foreach ($line in $stats) {
-                if ($line -match '^(\w+)\t(\d+)$') {
-                    $key = $matches[1]
-                    $val = [int]$matches[2]
-                    switch ($key) {
-                        'called_for_link' { }
-                        'called_for_preprocessing' { }
-                        'cache_miss' { $misses = $val }
-                        'cache_size_kibibyte' { $cacheKiB = $val }
-                        'called_for_link' { }
-                        'cleanup_performed' { }
-                        'compile_failed' { }
-                        'direct_cache_hit' { $hits += $val }
-                        'direct_cache_miss' { $misses += $val }
-                        'cleanup_performed' { }
-                        'local_storage_hit' { $hits += $val }
-                        'local_storage_miss' { $misses += $val }
-                        'max_cache_size_kibibyte' { $maxCacheKiB = $val }
-                    }
-                }
-            }
-            $calls = $hits + $misses
-            if ($calls -gt 0) {
-                $hitRate = [math]::Round(100 * $hits / $calls, 1)
-                $cacheGB = "{0:N1}" -f ($cacheKiB / 1024 / 1024)
-                $maxGB = "{0:N1}" -f ($maxCacheKiB / 1024 / 1024)
-                $pct = if ($maxCacheKiB -gt 0) { [math]::Round(100 * $cacheKiB / $maxCacheKiB, 2) } else { 0 }
-                Write-Host ("  ccache: {0}% hit rate ({1}/{2}), {3} / {4} ({5}%)" -f $hitRate, $hits, $calls, $cacheGB, $maxGB, $pct)
-            }
-        } catch { }
-    }
+    Show-CcacheStats -CcachePath $CcachePath
 
-    # Resource summary
     Stop-ResourceMonitor
     Show-ResourceSummary
 
-    # Success summary
     $total = $timing.ConfigureTime + $timing.BuildTime + $installTime
     $configureStr = Format-Duration $timing.ConfigureTime
     $buildStr     = Format-Duration $timing.BuildTime

@@ -71,7 +71,6 @@ jobs:
         # Compute cache-os and dep-folder-name inline to avoid shell substitution issues
         shell: bash
         run: |
-          # Compute cache-os
           if [[ "${{ runner.os }}" == "macOS" || "${{ inputs.os }}" == macos-* ]]; then
             cache_os="${{ inputs.os }}-${{ inputs.arch }}"
           elif [[ "${{ runner.os }}" == "Windows" ]]; then
@@ -84,7 +83,6 @@ jobs:
             fi
           fi
 
-          # Compute dep-folder-name
           if [[ "${{ runner.os }}" == "macOS" || "${{ inputs.os }}" == macos-* ]]; then
             dep_folder="/${{ inputs.arch }}"
           elif [[ "${{ runner.os }}" == "Windows" && "${{ inputs.arch }}" == "arm64" ]]; then
@@ -96,10 +94,7 @@ jobs:
           # Output file (GITHUB_OUTPUT is the env var name on all platforms in bash)
           output_cmd="$GITHUB_OUTPUT"
 
-          # Cache key hashes all inputs that affect the deps build.
-          # Primary key (exact match): cache-os + hash of all deps-affecting files.
-          # Restore keys (prefix fallback): base-ref, main, generic.
-          # No version suffix needed - hash covers all deps-affecting inputs.
+          # The hash covers every deps input, so the key needs no version suffix.
           echo "cache-key=${cache_os}_${{ hashFiles('deps/**', 'CMakeLists.txt', 'deps/CMakeLists.txt', '.github/workflows/build_deps.yml', '.github/workflows/build_check_cache.yml', 'build_win.ps1', 'build_release_macos.sh', 'build_linux.sh') }}" >> "$output_cmd"
           echo "cache-prefix=${cache_os}_" >> "$output_cmd"
           echo "cache-path=deps/build${dep_folder}" >> "$output_cmd"

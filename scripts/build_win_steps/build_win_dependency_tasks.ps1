@@ -29,11 +29,9 @@ function Test-DepsTree {
 
     $needsRebuild = $ForceRebuild -or -not (Test-Path $DepsPrefix -PathType Container)
     if (-not $needsRebuild -and -not $storedHash) {
-        # CI caches only deps/build/OrcaSlicer_dep, so a cache-restored tree arrives
-        # without the manifest that used to live in its parent. Treating that as
-        # "never completed" rebuilt every dependency from source on every CI job -
-        # hours of work that stalled the self-hosted runner. Adopt the tree and
-        # record its hash; only a missing prefix counts as incomplete.
+        # A cache-restored prefix arrives without the manifest (the cache path
+        # holds only OrcaSlicer_dep), so adopt it; only a missing prefix is
+        # incomplete.
         $currentHash | Set-Content $DepsManifest -Encoding ASCII
         $storedHash = $currentHash
     }
@@ -116,8 +114,6 @@ function Pack-Dependencies {
     $arch = "x64"
     if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { $arch = "arm64" }
 
-    # Honor the caller's requested path when provided; otherwise derive a dated
-    # name in the same directory.
     $zipPath = if ($OutputPath) { $OutputPath }
                else {
                    $zipName = "OrcaSlicer_dep_win-${arch}_${date}.zip"

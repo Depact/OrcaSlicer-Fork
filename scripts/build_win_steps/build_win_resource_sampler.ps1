@@ -71,8 +71,6 @@ while ($true) {
             $rssBy[$currentCategory[$processId]] += $currentRss[$processId]
         }
 
-        # Freeze the split at the peak instant: taking it at report time
-        # would mix instants and the parts would not add up to the total.
         Update-PeakRssSplit -RssNow $rssNow -RssBy $rssBy -Categories $categories -RefPeakRss ([ref]$peakRss) -RefPeakRssBy ([ref]$peakRssBy)
 
         if ($window -ge $ReportInterval) {
