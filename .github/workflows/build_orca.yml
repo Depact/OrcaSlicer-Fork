@@ -1178,7 +1178,18 @@ jobs:
           # few-kilobyte directory made it the newest entry for the leg, and
           # the next restore prefers the newest one, so it shadowed the full
           # cache and cost a whole build in hits.
-          if [ "${bytes:-0}" -gt 50000000 ]; then
+          #
+          # A restore that already hit leaves almost nothing worth storing, and
+          # the upload is a fresh archive of the whole directory: 0.8-3 GiB per
+          # leg, which on its own pushed the repository past its cache quota and
+          # evicted the small deps caches. Keep the older entry unless this run
+          # compiled enough new objects to be worth replacing it.
+          misses=0
+          if [ -f ccache_stats.txt ]; then
+            misses=$(awk -F'\t' '$1 == "cache_miss" { m = $2 } END { print m + 0 }' ccache_stats.txt)
+          fi
+          echo "Compiled ${misses} objects"
+          if [ "${bytes:-0}" -gt 50000000 ] && [ "$misses" -gt 200 ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
