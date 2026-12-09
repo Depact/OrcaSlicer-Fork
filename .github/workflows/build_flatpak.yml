@@ -126,10 +126,11 @@ jobs:
         grep -q '^        CMAKE_CXX_COMPILER_LAUNCHER: ccache$' scripts/flatpak/com.orcaslicer.OrcaSlicer.yml
         mkdir -p .flatpak-builder/ccache
         export CCACHE_DIR=$PWD/.flatpak-builder/ccache
-        # The archive is re-uploaded whole on every save, so its cap decides
-        # repository quota as much as hit rate: at 3G this leg grew to 2.9 GB
-        # and evicted the deps caches of every other platform.
-        ccache --set-config=max_size=1G
+        # 3G, because the working set does not fit in less: at 1G this leg
+        # restored a full 1.08 GB archive and hit 23 of 1288 objects, then took
+        # 67 min where a restored 2.9 GB entry takes 13. The save gate below is
+        # what keeps the archive from being re-uploaded on every run.
+        ccache --set-config=max_size=3G
         # The compiler is reinstalled every run, so its mtime means nothing.
         ccache --set-config=compiler_check=content
         # Headers a fresh checkout has just written, the few files that use
