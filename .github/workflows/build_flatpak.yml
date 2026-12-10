@@ -140,6 +140,10 @@ jobs:
         # Hash the includes the compiler reports instead of preprocessing every
         # miss before compiling it.
         ccache --set-config=depend_mode=true
+        # Level 1 is the default and leaves the archive about a fifth larger for
+        # the same objects; the level changes neither the hits nor the build,
+        # only how many bytes the repository cache has to hold.
+        ccache --set-config=compression_level=8
         # The restored directory carries the previous run's counters.
         ccache -z
       shell: bash

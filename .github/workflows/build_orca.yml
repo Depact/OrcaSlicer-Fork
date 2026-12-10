@@ -189,6 +189,10 @@ jobs:
           # Hash the includes the compiler reports instead of preprocessing
           # every miss before compiling it.
           echo "CCACHE_DEPEND=1" >> "$GITHUB_ENV"
+          # Level 1 is the default and leaves the archive about a fifth larger
+          # for the same objects; the level changes neither the hits nor the
+          # build, only how many bytes the repository cache has to hold.
+          echo "CCACHE_COMPRESSLEVEL=8" >> "$GITHUB_ENV"
           # The action's max-size only configures the cache directory it
           # created, which is replaced above; set the limit on the restored
           # one too.
