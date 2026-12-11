@@ -995,9 +995,10 @@ find_package(NLopt 1.4 REQUIRED)
 set(_bundled_python_version "3.12.13")
 set(_bundled_python_abi "312")
 string(REGEX REPLACE "^([0-9]+\\.[0-9]+)\\..*$" "\\1" _bundled_python_version_short "${_bundled_python_version}")
-# Use forward slashes to avoid C++ escape sequence issues in generated header
 set(_bundled_python_root "${CMAKE_PREFIX_PATH}/libpython")
-string(REPLACE "\\" "/" _bundled_python_root "${_bundled_python_root}")  # Without it on Windows: backslashes in CMAKE_PREFIX_PATH -> install(DIRECTORY) fails, CMAKE_PREFIX_PATH breaks, embedded interpreter paths wrong
+# CMAKE_PREFIX_PATH carries backslashes on Windows, and this value reaches a
+# generated C++ header and install(DIRECTORY), where they read as escapes.
+string(REPLACE "\\" "/" _bundled_python_root "${_bundled_python_root}")
 set(Python3_ROOT_DIR "${_bundled_python_root}" CACHE PATH "Root directory for bundled Python" FORCE)
 set(Python3_USE_STATIC_LIBS OFF)
 set(Python3_FIND_STRATEGY LOCATION)
