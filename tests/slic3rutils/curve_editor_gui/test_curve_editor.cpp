@@ -1,4 +1,11 @@
+// The in-tree target links the Catch2 library, whose headers must match it.
+// The amalgamated header is only for the standalone build, where this file
+// supplies the whole library.
+#ifdef CURVE_EDITOR_AMALGAMATED_CATCH
 #include <catch_amalgamated.hpp>
+#else
+#include <catch2/catch_all.hpp>
+#endif
 
 #include <cmath>
 #include <array>

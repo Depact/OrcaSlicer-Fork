@@ -38,6 +38,10 @@ find_package(Boost CONFIG REQUIRED)
 if(CURVE_STANDALONE)
     add_library(curve_editor_catch STATIC "${ORCA_SOURCE_DIR}/tests/catch2/extras/catch_amalgamated.cpp")
     target_include_directories(curve_editor_catch PUBLIC "${ORCA_SOURCE_DIR}/tests/catch2/extras")
+    # In-tree the target links the Catch2 library built from tests/catch2, so it
+    # must use those headers: the amalgamated header defines catch_strnlen
+    # inline and MSVC then reports it multiply defined against Catch2.lib.
+    target_compile_definitions(curve_editor_catch INTERFACE CURVE_EDITOR_AMALGAMATED_CATCH)
 else()
     add_library(curve_editor_catch INTERFACE)
     target_link_libraries(curve_editor_catch INTERFACE Catch2::Catch2WithMain)

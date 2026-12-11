@@ -9,7 +9,11 @@ namespace Slic3r {
 
 namespace GUI {
 
-class Camera;
+// struct, unlike ImGuiWrapper below: MSVC puts the class-key into the mangled
+// name and keeps the first one it saw, so a TU that reaches this header before
+// Camera.hpp mangles the parameter as a class and the one that does not as a
+// struct. The two objects then fail to link with LNK2001 on render().
+struct Camera;
 class ImGuiWrapper;
 
 // The dimensions of the body in the viewport, drawn the way a drawing office draws them: thin extension lines, a dimension line
