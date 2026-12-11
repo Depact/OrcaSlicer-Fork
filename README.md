@@ -191,63 +191,24 @@ All updated build instructions for Windows, macOS, and Linux are now available o
 
 Please refer to the wiki to ensure you're following the latest and most accurate steps for your platform.
 
-## Build on Windows with `build_win.ps1`
+## Building on Windows with `build_win.ps1`
 
-### Quick Start
-
-#### Build On Windows
-
-##### Windows Build Prerequisites
-
-- **Visual Studio 2022/2026** with "Desktop development with C++" workload
-- **Git** (for version info)
-- **Optional**: ccache (`winget install ccache`)
-
-##### Windows Build Scripts
+`build_win.ps1` builds the slicer with clang-cl and Ninja, and uses ccache when it is on `PATH`. It needs Visual Studio with the "Desktop development with C++" workload and Git; ccache is optional (`winget install ccache`).
 
 ```powershell
-# Build everything
-.\build_win.ps1
-
-# Build dependencies only
-.\build_win.ps1 -Deps -Arch x64
-
-# Clean build (removes slicer tree, keeps cached deps)
-.\build_win.ps1 -Clean
+.\build_win.ps1            # build the slicer
+.\build_win.ps1 -Deps      # build the dependencies only
+.\build_win.ps1 -Clean     # start the slicer tree over, keep the cached dependencies
+.\build_win.ps1 -Launch    # build, then start the app
+.\build_win.ps1 -Help      # every option, including the MSVC and Debug builds
 ```
 
-```powershell
-# Build and launch after successful build
-.\build_win.ps1 -Launch
+A full clang-cl + Ninja build takes about 70 minutes on a GitHub Windows runner, against about 110 for MSVC with MSBuild, and a warm ccache brings it down to about 15.
 
-# Build, launch, and wait for app to exit
-.\build_win.ps1 -LaunchWait
-
-```
-
-```powershell
-# Full Option Reference
-.\build_win.ps1 -Help
-```
-
-##### Windows Build Performance
-
-clang-cl + Ninja enabled by default because during GitHub windows runner tests November 2026 it showed the best performance.
-
-| Config                         | Time on GitHub Runner | Relative |
-| ------------------------------ | --------------------- | -------- |
-| MSVC + MSBuild                 | ~110 min              | 100%     |
-| **clang-cl + Ninja (default)** | **~70 min**           | **~65%** |
-| + ccache (incremental)         | **~15 min**           | **~15%** |
-
-##### Windows Build Troubleshooting
-
-| Issue                     | Solution                                                         |
-| ------------------------- | ---------------------------------------------------------------- |
-| `clang-cl not found`      | Install "C++ Clang tools for Windows" in Visual Studio Installer |
-| `ccache not found`        | `winget install ccache` or add to PATH                           |
-| `CMake 3.21+ required`    | Script downloads official CMake if not found                     |
-| `Strawberry Perl missing` | Script auto-downloads portable Strawberry Perl                   |
+| Problem | Fix |
+|---|---|
+| `clang-cl not found` | Install "C++ Clang tools for Windows" in the Visual Studio Installer |
+| `Strawberry Perl missing` | The script downloads a portable copy |
 
 # Klipper Note
 
