@@ -23,7 +23,8 @@ function loadHomePage() {
       const node = { length: 0, html(value) { rendered[key] = value; return node; } };
       for (const method of ["hide", "show", "attr", "is", "offset", "width", "height", "trigger",
                             "off", "on", "mousedown", "mousemove", "bind", "prop", "text",
-                            "css", "addClass", "removeClass", "toggleClass", "closest", "data", "find"])
+                            "css", "addClass", "removeClass", "toggleClass", "closest", "data", "find",
+                            "click"])
         node[method] = () => node;
       nodes.set(key, node);
     }
