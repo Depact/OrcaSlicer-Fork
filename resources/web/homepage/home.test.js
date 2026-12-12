@@ -77,6 +77,17 @@ for (const handler of new Set(handlers))
   assert.strictEqual(typeof page.ctx[handler], "function",
     `index.html calls ${handler}(), so a page script must define it`);
 
+// global.css already renamed these tokens once. A stale name fails silently - the state keeps a
+// transparent background and nothing points at home.css - so check every one resolves.
+const homeCss = readPage("css/home.css");
+const globalCss = fs.readFileSync(path.join(repoDir, "resources", "web", "include", "global.css"), "utf8");
+const definedTokens = new Set([...homeCss.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]));
+for (const match of globalCss.matchAll(/(--[\w-]+)\s*:/g))
+  definedTokens.add(match[1]);
+for (const token of new Set([...homeCss.matchAll(/var\((--[\w-]+)/g)].map(match => match[1])))
+  assert.ok(definedTokens.has(token),
+    `home.css uses var(${token}), so home.css or global.css must define it`);
+
 // One card per recent project, and a card without a usable timestamp must not offer the file
 // action: ButtonStyleRegular plus [disabled] is what dims it in global.css.
 page.ctx.ShowRecentFileList([

@@ -457,8 +457,8 @@ body
 
 .BtnItemSelected
 {
-	background-color: var(--focus-bg-item); /*ORCA color with %25 opacity*/
-	border-color: var(--focus-bg-item);		/*ORCA color*/
+	background-color: var(--checked-bg); /*ORCA color with %25 opacity*/
+	border-color: var(--checked-bg);		/*ORCA color*/
 	font-weight: 700;
 	color:var(--fg-color-text);
 }
@@ -561,7 +561,7 @@ body.cloud-mode #LeftBoard
 .MenuItem:hover
 {
 	border-color: var(--main-color);		/*ORCA color*/
-	background-color: var(--focus-bg-box); /*ORCA color with %25 opacity*/
+	background-color: var(--focus-bg); /*ORCA color with %25 opacity*/
 }
 
 .MenuIcon
@@ -650,7 +650,7 @@ body.cloud-mode #LeftBoard
 
 .CalibrationItem
 {
-	padding: 6px 12px;
+	padding: 9px 12px;
 	display: flex;
 	flex-direction: row;
 	align-items: flex-start;
@@ -660,7 +660,8 @@ body.cloud-mode #LeftBoard
 .CalibrationItem:hover
 {
 	cursor: pointer;
-	background-color: var(--focus-bg-box); /*ORCA color with %25 opacity*/
+	background-color: var(--focus-bg); /*ORCA color with %25 opacity*/
+	box-shadow: inset 0 0 0 1px var(--main-color); /*ORCA color, same hover border as the tiles*/
 }
 
 .CalibrationItemIcon
@@ -876,7 +877,7 @@ body.cloud-mode #LeftBoard
 }
 
 .FileItem:hover .FileImg {
-	background-color: var(--focus-bg-box); 
+	background-color: var(--focus-bg);
 	box-shadow: inset 0 0 1px 1px var(--main-color) ;
 }
 

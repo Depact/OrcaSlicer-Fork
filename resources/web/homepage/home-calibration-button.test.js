@@ -43,8 +43,8 @@ function loadCalibrationPage() {
 
 const page = loadCalibrationPage();
 
-// Test that each calibration item's onClick handler sends the correct command
-// Mirrors CalibKind in src/slic3r/GUI/MainFrame.hpp.
+// The app side casts this ordinal straight to CalibKind, so the menu has to list the tests in
+// MainFrame.hpp's order: a swapped tile opens the wrong wizard, with no error anywhere.
 const kindNames = {
   0: "cali_temperature",
   1: "cali_max_volumetric_speed",
@@ -59,7 +59,6 @@ const kindNames = {
 
 const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 
-// Extract all OnSelectCalibrationTest calls from the HTML
 const onClickMatches = [...html.matchAll(/onClick="OnSelectCalibrationTest\((\d+)\)"/g)];
 assert.ok(onClickMatches.length >= 9, "HTML should have 9 calibration items with onClick handlers");
 
@@ -73,7 +72,7 @@ for (const match of onClickMatches) {
   assert.strictEqual(message.data.kind, String(kind), `kind ${kind} ordinal`);
 }
 
-// Verify each CalibKind appears exactly once in the HTML
+// A missing or repeated tile leaves one wizard reachable only from the wrong entry, if at all.
 const tiles = [...html.matchAll(/OnSelectCalibrationTest\((\d+)\)[\s\S]{0,600}?CalibrationItemName">\s*<span data-i18n="([^"]+)"/g)]
   .map(match => ({ kind: Number(match[1]), name: match[2] }));
 

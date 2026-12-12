@@ -200,6 +200,7 @@
 #include "GUI_Utils.hpp"
 #include "3DScene.hpp"
 #include "MainFrame.hpp"
+#include "NativeCommandMenuItems.hpp"
 #include "Plater.hpp"
 #include "AgentActivityPanel.hpp"
 #include "RunScriptPanel.hpp"
@@ -5767,6 +5768,19 @@ std::string GUI_App::handle_web_request(std::string cmd)
             }
             else if (command_str.compare("homepage_openproject") == 0) {
                 this->request_open_project({});
+            }
+            else if (command_str.compare("homepage_calibration_test") == 0) {
+                boost::optional<std::string> kind = root.get_optional<std::string>("data.kind");
+                int idx = -1;
+                if (kind.has_value())
+                    try {
+                        idx = boost::lexical_cast<int>(kind.value());
+                    } catch (const boost::bad_lexical_cast &) {
+                    }
+                // Route through MenuItems::calib(), not run_calibration(): a wizard needs the
+                // Prepare view, and the homepage can fire this while another tab is showing.
+                if (idx >= static_cast<int>(CalibKind::Temperature) && idx <= static_cast<int>(CalibKind::VFA))
+                    CallAfter([idx] { MenuItems::calib(static_cast<CalibKind>(idx)); });
             }
             else if (command_str.compare("homepage_open_cloud") == 0) {
                 this->open_orca_cloud();
